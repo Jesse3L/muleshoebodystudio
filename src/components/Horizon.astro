@@ -1,0 +1,15 @@
+---
+// Full-bleed dusk horizon with a rising red sun. The section using it should leave
+// `ground` px of bottom padding so content sits above the horizon line.
+interface Props { sunX?: string; sunSize?: string; ground?: number; class?: string }
+const { sunX = '72%', sunSize = 'min(62vw, 560px)', ground = 140, class: cls = '' } = Astro.props;
+---
+<div class={`pointer-events-none absolute inset-0 overflow-hidden ${cls}`} aria-hidden="true">
+  <div class="absolute -translate-x-1/2" style={`left:${sunX};width:${sunSize};height:${sunSize};bottom:calc(${ground}px - ${sunSize} / 2);`}>
+    <div class="sun sun-rise absolute inset-0" style="clip-path: inset(0 0 50% 0);"></div>
+  </div>
+  <div class="absolute inset-x-0 bottom-0 ground" style={`height:${ground}px`}>
+    <div class="horizon-line"></div>
+    <div class="furrows absolute inset-0"></div>
+  </div>
+</div>

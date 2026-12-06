@@ -1,0 +1,14 @@
+---
+interface Props { title: string; lead?: string; crumb?: [string, string] }
+const { title, lead, crumb } = Astro.props;
+---
+<section class="dusk relative isolate overflow-hidden">
+  <div class="absolute inset-x-0 bottom-0 h-16 ground" aria-hidden="true"><div class="horizon-line"></div><div class="furrows absolute inset-0"></div></div>
+  <div class="absolute bottom-16 right-[8%] h-40 w-80 sun sun-rise opacity-80" style="clip-path: inset(0 0 50% 0); transform-origin: bottom;" aria-hidden="true"></div>
+  <div class="relative mx-auto max-w-[1240px] px-4 pb-28 pt-32 sm:px-8 sm:pt-40">
+    {crumb && <a href={crumb[0]} class="text-[15px] font-semibold text-[#ffb3b8] hover:text-white">← {crumb[1]}</a>}
+    <h1 class="mt-3 max-w-4xl font-display text-[clamp(2.3rem,5.5vw,4.2rem)] font-extrabold leading-[1] wide">{title}</h1>
+    {lead && <p class="mt-5 max-w-2xl text-lg leading-relaxed text-[#f0d4dc]">{lead}</p>}
+    <slot />
+  </div>
+</section>

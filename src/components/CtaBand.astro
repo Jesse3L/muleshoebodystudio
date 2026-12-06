@@ -1,0 +1,13 @@
+---
+interface Props { title?: string }
+const { title = 'Your first visit is free.' } = Astro.props;
+---
+<section class="bg-night text-white">
+  <div class="mx-auto flex max-w-[1240px] flex-col gap-6 px-4 py-14 sm:px-8 md:flex-row md:items-center md:justify-between">
+    <div>
+      <h2 class="font-display text-[clamp(1.8rem,3.5vw,2.6rem)] font-extrabold leading-[1.05]">{title}</h2>
+      <p class="mt-2 text-[#f0d4dc]">Assessment and demo, 30 to 45 minutes, Monday to Thursday.</p>
+    </div>
+    <a href="/book" class="btn btn-red self-start text-[17px] md:self-auto">Book a free assessment</a>
+  </div>
+</section>

@@ -1,0 +1,26 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHero from '../../components/PageHero.astro';
+import CtaBand from '../../components/CtaBand.astro';
+import { treatments } from '../../content/treatments';
+const label = { cleared: 'FDA-cleared use', research: 'Backed by red light research', support: 'Part of your plan' } as const;
+---
+<Base title="Treatments: Body Contouring, Cellulite, Skin & More | Muleshoe Body Studio" description="invisa-RED red light treatments in Muleshoe, TX: body contouring, weight-loss support, cellulite, skin and collagen, and targeted aesthetic sessions.">
+  <PageHero title="Treatments" lead="Every plan is built around one machine and one goal: fewer inches where you want them gone. Here's what each treatment can and can't do." />
+  <main class="bg-white">
+    <div class="mx-auto max-w-[1240px] px-4 py-16 sm:px-8">
+      <ul class="border-t border-line">
+        {treatments.map((t) => (
+          <li class="border-b border-line">
+            <a href={`/treatments/${t.slug}`} class="group grid gap-2 py-7 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_12rem] md:items-center md:gap-8">
+              <span class="font-display text-[clamp(1.6rem,3vw,2.4rem)] font-extrabold wide group-hover:text-red">{t.name}</span>
+              <span class="text-lg text-mute">{t.short}</span>
+              <span class={`text-sm font-semibold ${t.status === 'cleared' ? 'text-sage' : 'text-sky-deep'}`}>{label[t.status]}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </main>
+  <CtaBand />
+</Base>

@@ -1,0 +1,53 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHero from '../components/PageHero.astro';
+import CtaBand from '../components/CtaBand.astro';
+
+const pm = (t: string) => `https://pubmed.ncbi.nlm.nih.gov/?term=${encodeURIComponent(t)}`;
+const sources = [
+  ['de Freitas LF, Hamblin MR. Proposed mechanisms of photobiomodulation or low-level light therapy. IEEE J Sel Top Quantum Electron. 2016.', 'Proposed Mechanisms of Photobiomodulation or Low-Level Light Therapy'],
+  ['Karu TI. Mitochondrial signaling in mammalian cells activated by red and near-IR radiation. Photochem Photobiol. 2008.', 'Mitochondrial signaling in mammalian cells activated by red and near-IR radiation'],
+  ['Avci P, et al. Low-level laser (light) therapy (LLLT) in skin: stimulating, healing, restoring. Semin Cutan Med Surg. 2013.', 'Low-level laser (light) therapy (LLLT) in skin: stimulating, healing, restoring'],
+  ['Wunsch A, Matuschka K. A controlled trial to determine the efficacy of red and near-infrared light treatment in patient satisfaction, reduction of fine lines, wrinkles, skin roughness, and intradermal collagen density increase. Photomed Laser Surg. 2014.', 'A controlled trial to determine the efficacy of red and near-infrared light treatment in patient satisfaction, reduction of fine lines, wrinkles, skin roughness, and intradermal collagen density increase'],
+  ['Jackson RF, et al. Low-level laser therapy as a non-invasive approach for body contouring: a randomized, controlled study. Lasers Surg Med. 2009.', 'Low-level laser therapy as a non-invasive approach for body contouring: a randomized, controlled study'],
+  ['Hamblin MR. Mechanisms and applications of the anti-inflammatory effects of photobiomodulation. AIMS Biophys. 2017.', 'Mechanisms and applications of the anti-inflammatory effects of photobiomodulation'],
+];
+const steps = [
+  ['Light reaches the cell', 'Red and near-infrared light pass through skin. Inside each cell, the mitochondria (the parts that turn food into usable energy) contain an enzyme called cytochrome c oxidase that absorbs these colors of light.'],
+  ['The power plant speeds up', 'When that enzyme absorbs light, research shows mitochondria tend to make more ATP, the molecule cells spend as energy. One proposed reason: light frees the enzyme from nitric oxide that was slowing it down.'],
+  ['The cell gets to work', 'With more energy, cells do more of their own job. In skin, fibroblasts make more collagen. In fat cells, researchers think the light also loosens the cell\'s outer layer so stored fat can move out.'],
+  ['Your body does the rest', 'Released fat is used for energy or cleared through your lymphatic system, the same way stored fat always is. Water and movement after a session help.'],
+];
+---
+<Base title="The Science of Red Light Therapy: Mitochondria, ATP & Collagen | Muleshoe Body Studio" description="What red and near-infrared light do inside your cells, in plain words: mitochondria, cellular energy (ATP), collagen and fat cells, with the research linked.">
+  <PageHero title="What light does inside your cells" lead="The research field is called photobiomodulation. Here's what it has found, in plain words, with every study linked so you can read it yourself." />
+  <main class="bg-white">
+    <section class="mx-auto max-w-[1240px] px-4 py-16 sm:px-8">
+      <ol class="grid gap-x-10 md:grid-cols-2">
+        {steps.map(([h, p], i) => (
+          <li class="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-4 border-t border-line py-7">
+            <span class="grid h-12 w-12 place-items-center rounded-full bg-red font-display text-xl font-extrabold text-white">{i + 1}</span>
+            <span><span class="block font-display text-2xl font-extrabold">{h}</span><span class="mt-2 block text-[17px] leading-relaxed text-mute">{p}</span></span>
+          </li>
+        ))}
+      </ol>
+    </section>
+    <section class="bg-blush">
+      <div class="prose-studio mx-auto max-w-[900px] px-4 py-16 text-[17px] sm:px-8">
+        <h2>"Making more cells" versus giving cells more energy</h2>
+        <p>You'll see red light described online as something that "makes new cells." That's not what the research shows. What it supports is that light helps the cells you already have produce more energy, and that skin cells use that energy to make more collagen. That's a real and useful effect, and it's the one we stand behind.</p>
+        <h2>What's well supported, and what's still early</h2>
+        <ul>
+          <li><b>Well supported:</b> red and near-infrared light are absorbed in mitochondria and change how they make energy. This has been shown in many lab studies.</li>
+          <li><b>Supported for this machine:</b> temporary reduction of waist, hip and thigh circumference, in the invisa-RED's own double-blind trial (FDA 510(k) K192275).</li>
+          <li><b>Promising, studied with other devices:</b> collagen density and skin feel; recovery and inflammation.</li>
+          <li><b>Early:</b> the look of cellulite.</li>
+        </ul>
+        <h2>Sources</h2>
+        <ul>{sources.map(([cite, title]) => <li><a href={pm(title)} rel="noopener">{cite}</a></li>)}</ul>
+        <p class="text-[15px] text-mute">Studies other than the invisa-RED trial used different light devices. Their findings describe red light in general, not promises about results at the studio.</p>
+      </div>
+    </section>
+  </main>
+  <CtaBand title="Want to feel it for yourself?" />
+</Base>

@@ -1,0 +1,153 @@
+// Email (Resend) and text (Twilio). With no keys set, messages are logged and skipped,
+// so the site works in preview before the accounts exist.
+import { q } from './db';
+import { site } from '../site';
+import { fmtDay, fmtTime } from './time';
+
+const env = (k: string) => process.env[k] ?? '';
+export const siteUrl = () => (env('SITE_URL') || site.url).replace(/\/$/, '');
+
+export function emailConfigured() { return !!(env('RESEND_API_KEY') && env('EMAIL_FROM')); }
+export function smsConfigured() {
+  return !!(env('TWILIO_ACCOUNT_SID') && env('TWILIO_AUTH_TOKEN') && (env('TWILIO_MESSAGING_SERVICE_SID') || env('TWILIO_FROM')));
+}
+
+interface Ctx { appointmentId?: string; clientId?: string; kind: string }
+
+async function log(ctx: Ctx, channel: string, recipient: string, status: string, providerId?: string, error?: string) {
+  await q(
+    `insert into message_log (appointment_id, client_id, channel, kind, recipient, status, provider_id, error)
+     values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [ctx.appointmentId ?? null, ctx.clientId ?? null, channel, ctx.kind, recipient, status, providerId ?? null, error ?? null],
+  ).catch(() => {});
+}
+
+export async function sendEmail(to: string, subject: string, html: string, text: string, ctx: Ctx, attachments?: { filename: string; content: string }[]) {
+  if (!emailConfigured()) { await log(ctx, 'email', to, 'skipped', undefined, 'email not configured'); return { ok: false, skipped: true }; }
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: env('EMAIL_FROM'), to: [to], subject, html, text, reply_to: env('EMAIL_REPLY_TO') || undefined, attachments }),
+  });
+  const body: any = await r.json().catch(() => ({}));
+  if (!r.ok) { await log(ctx, 'email', to, 'failed', undefined, JSON.stringify(body).slice(0, 500)); throw new Error('email failed: ' + r.status); }
+  await log(ctx, 'email', to, 'sent', body.id);
+  return { ok: true };
+}
+
+export async function sendSms(to: string, body: string, ctx: Ctx) {
+  if (!smsConfigured()) { await log(ctx, 'sms', to, 'skipped', undefined, 'sms not configured'); return { ok: false, skipped: true }; }
+  const form = new URLSearchParams({ To: to, Body: body });
+  if (env('TWILIO_MESSAGING_SERVICE_SID')) form.set('MessagingServiceSid', env('TWILIO_MESSAGING_SERVICE_SID'));
+  else form.set('From', env('TWILIO_FROM'));
+  const sid = env('TWILIO_ACCOUNT_SID');
+  const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+    method: 'POST',
+    headers: { Authorization: 'Basic ' + Buffer.from(`${sid}:${env('TWILIO_AUTH_TOKEN')}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: form,
+  });
+  const res: any = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    await log(ctx, 'sms', to, 'failed', undefined, JSON.stringify(res).slice(0, 500));
+    // 21610: the person replied STOP. Remember it so we stop trying.
+    if (res?.code === 21610) await q('update clients set sms_opted_out_at = now() where phone = $1', [to]).catch(() => {});
+    throw new Error('sms failed: ' + r.status);
+  }
+  await log(ctx, 'sms', to, 'sent', res.sid);
+  return { ok: true };
+}
+
+// ---------- content ----------
+
+export interface VisitInfo {
+  appointmentId: string; clientId: string; clientName: string; phone: string; email: string | null;
+  serviceName: string; start: Date; durationMin: number; manageToken: string; language?: 'en' | 'es';
+}
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+const first = (n: string) => n.trim().split(/\s+/)[0];
+
+function when(v: VisitInfo) { return `${fmtDay(v.start, v.language)} at ${fmtTime(v.start, v.language)}`; }
+function manageUrl(v: VisitInfo) { return `${siteUrl()}/visit/${v.manageToken}`; }
+
+function shell(title: string, bodyHtml: string) {
+  return `<!doctype html><html><body style="margin:0;background:#f7eef1;font-family:Helvetica,Arial,sans-serif;color:#22111b">
+<div style="max-width:560px;margin:0 auto;padding:28px 18px">
+<div style="background:#1a0a16;border-radius:18px 18px 0 0;padding:22px 26px;color:#fbecef">
+<div style="font-size:13px;letter-spacing:.08em;color:#ffb3b8">MULESHOE BODY STUDIO</div>
+<div style="font-size:24px;font-weight:800;margin-top:6px">${esc(title)}</div></div>
+<div style="height:4px;background:linear-gradient(90deg,#1a0a16,#e0262f,#ff8a6a)"></div>
+<div style="background:#fff;border-radius:0 0 18px 18px;padding:24px 26px;font-size:16px;line-height:1.55">${bodyHtml}
+<p style="margin:24px 0 0;font-size:14px;color:#6d5662">${esc(site.street)}, ${esc(site.city)}, ${esc(site.region)} · ${esc(site.phone)}</p></div></div></body></html>`;
+}
+
+function visitBlock(v: VisitInfo) {
+  return `<table style="width:100%;border-collapse:collapse;margin:14px 0;font-size:16px">
+<tr><td style="padding:6px 0;color:#6d5662">When</td><td style="padding:6px 0;text-align:right;font-weight:700">${esc(when(v))}</td></tr>
+<tr><td style="padding:6px 0;color:#6d5662">Visit</td><td style="padding:6px 0;text-align:right">${esc(v.serviceName)}</td></tr>
+<tr><td style="padding:6px 0;color:#6d5662">Where</td><td style="padding:6px 0;text-align:right"><a href="${site.mapsUrl}" style="color:#d41f2b">${esc(site.street)}</a></td></tr></table>`;
+}
+
+function button(href: string, label: string) {
+  return `<a href="${href}" style="display:inline-block;background:#e0262f;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:999px">${esc(label)}</a>`;
+}
+
+export function ics(v: VisitInfo) {
+  const f = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const end = new Date(v.start.getTime() + v.durationMin * 60_000);
+  return [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Muleshoe Body Studio//Booking//EN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+    `UID:${v.appointmentId}@muleshoebodystudio.com`, `DTSTAMP:${f(new Date())}`, `DTSTART:${f(v.start)}`, `DTEND:${f(end)}`,
+    `SUMMARY:${v.serviceName} - Muleshoe Body Studio`,
+    `LOCATION:${site.street}\\, ${site.city}\\, ${site.region} ${site.zip}`,
+    `DESCRIPTION:Change or cancel: ${manageUrl(v)}`, 'END:VEVENT', 'END:VCALENDAR',
+  ].join('\r\n');
+}
+
+export async function sendConfirmation(v: VisitInfo, sms: boolean) {
+  const ctx = { appointmentId: v.appointmentId, clientId: v.clientId, kind: 'confirmation' };
+  const jobs: Promise<unknown>[] = [];
+  if (v.email) {
+    const html = shell("You're booked", `<p>Hi ${esc(first(v.clientName))}, we have you down for:</p>${visitBlock(v)}
+<p>Wear comfortable clothes and drink plenty of water the day of your visit. The calendar file is attached.</p>
+<p style="margin:20px 0">${button(manageUrl(v), 'View or cancel your visit')}</p>`);
+    const text = `Hi ${first(v.clientName)}, you're booked at Muleshoe Body Studio: ${v.serviceName}, ${when(v)}. ${site.street}, ${site.city}. View or cancel: ${manageUrl(v)}`;
+    jobs.push(sendEmail(v.email, `You're booked: ${when(v)}`, html, text, ctx,
+      [{ filename: 'muleshoe-body-studio.ics', content: Buffer.from(ics(v)).toString('base64') }]));
+  }
+  if (sms) {
+    jobs.push(sendSms(v.phone, `Muleshoe Body Studio: you're booked for ${when(v)}. ${site.street}. Change or cancel: ${manageUrl(v)} Reply STOP to opt out.`, ctx));
+  }
+  const r = await Promise.allSettled(jobs);
+  return r.every((x) => x.status === 'fulfilled');
+}
+
+export function reminderContent(kind: string, v: VisitInfo) {
+  const w = when(v);
+  switch (kind) {
+    case 'reminder_48h_email':
+    case 'reminder_24h_email':
+      return {
+        subject: kind === 'reminder_48h_email' ? `See you ${fmtDay(v.start)}` : `Tomorrow at ${fmtTime(v.start)}`,
+        html: shell('Your visit is coming up', `<p>Hi ${esc(first(v.clientName))}, a quick reminder:</p>${visitBlock(v)}
+<p><b>Before you come:</b> drink plenty of water today and tomorrow, wear comfortable clothes, and skip lotion on the areas we're treating.</p>
+<p style="margin:20px 0">${button(manageUrl(v), 'View or cancel your visit')}</p>`),
+        text: `Reminder: ${v.serviceName} at Muleshoe Body Studio, ${w}. Drink plenty of water and wear comfortable clothes. Change or cancel: ${manageUrl(v)}`,
+      };
+    case 'reminder_24h_sms':
+      return { text: `Muleshoe Body Studio: see you tomorrow, ${w}. Drink plenty of water today! Need to change it? ${manageUrl(v)}` };
+    case 'reminder_2h_sms':
+      return { text: `Muleshoe Body Studio: your visit is today at ${fmtTime(v.start)}. ${site.street}. See you soon!` };
+    default:
+      throw new Error('unknown reminder ' + kind);
+  }
+}
+
+export async function notifyStudio(v: VisitInfo, verb: 'booked' | 'cancelled') {
+  const to = env('STUDIO_NOTIFY_EMAIL');
+  if (!to) return;
+  const subject = `${verb === 'booked' ? 'New booking' : 'Cancelled'}: ${v.clientName}, ${when(v)}`;
+  const html = shell(verb === 'booked' ? 'New booking' : 'Visit cancelled', `${visitBlock(v)}<p>${esc(v.clientName)} · ${esc(v.phone)}${v.email ? ' · ' + esc(v.email) : ''}</p>
+<p>${button(siteUrl() + '/studio', 'Open the studio dashboard')}</p>`);
+  await sendEmail(to, subject, html, subject, { appointmentId: v.appointmentId, kind: `studio_${verb}` }).catch(() => {});
+}

@@ -1,0 +1,35 @@
+---
+import Base from '../../layouts/Base.astro';
+import { login, logout } from '../../lib/auth';
+import { dbConfigured } from '../../lib/db';
+
+export const prerender = false;
+
+let error = '';
+const next = Astro.url.searchParams.get('next');
+const safeNext = next && next.startsWith('/studio') ? next : '/studio';
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  if (f.get('action') === 'logout') {
+    if (dbConfigured()) await logout(Astro.cookies);
+    return Astro.redirect('/studio/login');
+  }
+  if (!dbConfigured()) error = 'The database is not connected yet.';
+  else {
+    const s = await login(String(f.get('email') ?? ''), String(f.get('password') ?? ''), Astro.cookies, Astro.url.protocol === 'https:');
+    if (s) return Astro.redirect(safeNext);
+    error = 'That email and password don\'t match.';
+  }
+}
+---
+<Base title="Sign in · Studio" description="Staff sign in" chrome={false} noindex>
+  <main class="dusk grid min-h-screen place-items-center px-4">
+    <form method="post" class="w-full max-w-sm rounded-3xl bg-white p-7 text-ink shadow-2xl">
+      <h1 class="font-display text-2xl font-extrabold wide">Studio sign in</h1>
+      {error && <p class="mt-3 rounded-xl bg-[#fde8ea] p-3 text-red-deep" role="alert">{error}</p>}
+      <label class="mt-5 block font-medium">Email<input class="field mt-1.5" name="email" type="email" autocomplete="username" required /></label>
+      <label class="mt-4 block font-medium">Password<input class="field mt-1.5" name="password" type="password" autocomplete="current-password" required /></label>
+      <button class="btn btn-red mt-6 w-full" type="submit">Sign in</button>
+    </form>
+  </main>
+</Base>

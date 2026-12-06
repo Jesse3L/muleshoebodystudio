@@ -1,0 +1,23 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHero from '../components/PageHero.astro';
+import CtaBand from '../components/CtaBand.astro';
+import { faqs } from '../content/faqs';
+const schema = [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }];
+---
+<Base title="Questions About Red Light Body Contouring | Muleshoe Body Studio" description="Answers about invisa-RED red light therapy in Muleshoe, TX: weight loss, laser lipo, pain, session length, prices, refunds and safety." schema={schema}>
+  <PageHero title="Questions" />
+  <main class="bg-white">
+    <div class="mx-auto max-w-[900px] px-4 py-14 sm:px-8">
+      <div class="divide-y divide-line border-y border-line">
+        {faqs.map((f, i) => (
+          <details class="group py-5" open={i < 2}>
+            <summary class="flex cursor-pointer list-none items-start justify-between gap-6 text-lg font-semibold">{f.q}<span class="faq-icon mt-1 text-2xl leading-none text-red transition-transform" aria-hidden="true">+</span></summary>
+            <p class="mt-3 text-[17px] leading-relaxed text-mute">{f.a}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+  </main>
+  <CtaBand />
+</Base>

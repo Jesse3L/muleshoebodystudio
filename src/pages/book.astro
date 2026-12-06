@@ -1,0 +1,250 @@
+---
+import Base from '../layouts/Base.astro';
+import { site } from '../site';
+import { SMS_CONSENT_TEXT } from '../lib/booking';
+---
+<Base title="Book a Free Assessment | Muleshoe Body Studio" description="Book a free assessment and demo, or a red light session, at Muleshoe Body Studio in Muleshoe, TX. Live times, Monday to Thursday." overlay={false}>
+  <main class="bg-blush">
+    <section class="dusk">
+      <div class="mx-auto max-w-[1000px] px-4 pb-10 pt-10 sm:px-8">
+        <h1 class="font-display text-[clamp(2.2rem,5vw,3.6rem)] font-extrabold leading-[1] wide">Book your visit</h1>
+        <p class="mt-3 text-lg text-[#f0d4dc]">Live times, Monday to Thursday, 8 AM to 5 PM. Takes about a minute.</p>
+      </div>
+    </section>
+
+    <form id="book" class="mx-auto max-w-[1000px] space-y-6 px-4 py-8 sm:px-8" novalidate>
+      <fieldset class="rounded-3xl bg-white p-6 sm:p-8">
+        <legend class="sr-only">Visit type</legend>
+        <h2 class="font-display text-2xl font-extrabold">1. What's this visit?</h2>
+        <div class="mt-5 grid gap-3 sm:grid-cols-2">
+          <label class="choice"><input type="radio" name="kind" value="assessment" checked /><span><b>Free assessment & demo</b><small>First visit. Goals, measurements, a short demo. 30–45 min.</small></span></label>
+          <label class="choice"><input type="radio" name="kind" value="session" /><span><b>Red light session</b><small>20–25 minutes including setup. ${site.prices.single}, or part of your plan.</small></span></label>
+        </div>
+        <div id="session-opts" class="mt-6 grid gap-6 border-t border-line pt-6 md:grid-cols-2" hidden>
+          <fieldset>
+            <legend class="font-semibold">Treatment area</legend>
+            <div class="mt-3 grid gap-3">
+              <label class="choice"><input type="radio" name="area" value="session" checked /><span><b>Targeted</b><small>Arms, legs, back, tummy or an aesthetic area</small></span></label>
+              <label class="choice"><input type="radio" name="area" value="session-full" /><span><b>Full body</b><small>All 12 panels. Uses the whole machine.</small></span></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend class="font-semibold">How are you paying?</legend>
+            <div class="mt-3 grid gap-3">
+              <label class="choice"><input type="radio" name="payType" value="single" checked /><span><b>Single session, ${site.prices.single}</b><small>Pay at the studio</small></span></label>
+              <label class="choice"><input type="radio" name="payType" value="plan" /><span><b>I have a plan</b><small>Uses one of your sessions</small></span></label>
+              <label class="choice"><input type="radio" name="payType" value="maintenance" /><span><b>Maintenance member</b></span></label>
+            </div>
+          </fieldset>
+        </div>
+      </fieldset>
+
+      <fieldset class="rounded-3xl bg-white p-6 sm:p-8">
+        <legend class="sr-only">Day and time</legend>
+        <h2 class="font-display text-2xl font-extrabold">2. Pick a day and time</h2>
+        <div class="relative mt-5">
+          <div id="days" class="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-2" role="listbox" aria-label="Days"></div>
+        </div>
+        <div class="horizon-pick relative mt-5 overflow-hidden rounded-2xl" aria-hidden="true">
+          <div id="sun" class="sun absolute h-24 w-24 -translate-x-1/2 transition-[left,bottom] duration-500"></div>
+          <div class="absolute inset-x-0 bottom-0 h-8 ground"><div class="horizon-line"></div></div>
+          <div class="absolute bottom-10 left-4 text-sm text-[#f0d4dc]">8 AM</div><div class="absolute bottom-10 right-4 text-sm text-[#f0d4dc]">5 PM</div>
+        </div>
+        <div id="times" class="mt-4 flex flex-wrap gap-2" role="listbox" aria-label="Times"></div>
+        <p id="avail-msg" class="mt-4 text-mute" role="status"></p>
+      </fieldset>
+
+      <fieldset class="rounded-3xl bg-white p-6 sm:p-8">
+        <legend class="sr-only">Your details</legend>
+        <h2 class="font-display text-2xl font-extrabold">3. Your details</h2>
+        <div class="mt-5 grid gap-4 sm:grid-cols-2">
+          <label class="block font-medium">First and last name<input class="field mt-1.5" id="f-name" name="name" autocomplete="name" required /><span class="err" data-for="name"></span></label>
+          <label class="block font-medium">Mobile number<input class="field mt-1.5" id="f-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required /><span class="err" data-for="phone"></span></label>
+          <label class="block font-medium sm:col-span-2">Email <span class="font-normal text-mute">(for your confirmation and calendar invite)</span><input class="field mt-1.5" id="f-email" name="email" type="email" autocomplete="email" /><span class="err" data-for="email"></span></label>
+          <label class="block font-medium sm:col-span-2">What's your goal? <span class="font-normal text-mute">(optional)</span><input class="field mt-1.5" id="f-goal" name="goal" maxlength="300" placeholder="e.g. lose inches around my waist before summer" /></label>
+          <label class="hidden">Company<input name="company" tabindex="-1" autocomplete="off" /></label>
+        </div>
+        <label class="mt-5 flex gap-3 rounded-2xl bg-blush p-4 text-[15px] leading-relaxed">
+          <input type="checkbox" id="f-sms" name="smsConsent" class="mt-1 h-5 w-5 flex-none accent-[#e0262f]" checked />
+          <span>{SMS_CONSENT_TEXT}</span>
+        </label>
+        <p class="mt-4 text-[15px] text-mute">By booking you agree to our policy: no missed-visit fees; the first visit and plans after the 6th visit are non-refundable. Health questions are covered in person, never by text or email.</p>
+      </fieldset>
+
+      <div class="sticky bottom-20 z-10 rounded-3xl bg-night p-4 text-white shadow-2xl lg:bottom-4 sm:p-5">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p id="summary" class="text-[17px]">Pick a time above.</p>
+          <button id="submit" class="btn btn-red text-[17px] disabled:opacity-50" type="submit" disabled>Book it</button>
+        </div>
+        <p id="form-msg" class="mt-2 text-[#ffb3b8]" role="alert"></p>
+      </div>
+    </form>
+
+    <section id="done" class="mx-auto max-w-xl px-4 py-14" hidden>
+      <div class="overflow-hidden rounded-3xl bg-white">
+        <div class="dusk px-7 py-7"><p class="text-[#ffb3b8]">You're booked</p><h2 id="done-when" class="mt-1 font-display text-3xl font-extrabold wide"></h2></div>
+        <div class="p-7">
+          <p id="done-what" class="text-lg font-semibold"></p>
+          <p class="mt-3 text-mute">A confirmation is on its way by text and email. Reminders come the day before and two hours before.</p>
+          <p class="mt-3">{site.street}, {site.city} · <a class="text-red-deep underline" href={site.mapsUrl}>Directions</a></p>
+          <a id="done-link" class="btn btn-red mt-6" href="/">View or cancel your visit</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <p class="sr-only" id="fallback">If booking isn't working, call <a href={site.phoneHref}>{site.phone}</a>.</p>
+</Base>
+
+<style is:global>
+  fieldset { min-width: 0; }
+  .choice { position: relative; display: flex; gap: .8rem; align-items: flex-start; padding: 1rem 1.1rem; border: 1px solid var(--color-line); border-radius: 1rem; cursor: pointer; min-height: 56px; }
+  .choice:has(input:checked) { border-color: var(--color-red); background: #fff2f3; box-shadow: 0 0 0 1px var(--color-red); }
+  .choice input { margin-top: .25rem; width: 1.1rem; height: 1.1rem; accent-color: var(--color-red); flex: none; }
+  .choice span { display: grid; gap: .15rem; }
+  .choice small { color: var(--color-mute); font-size: 15px; }
+  .horizon-pick { height: 120px; background: linear-gradient(180deg, #2a1230, #6b1a2b 70%, #b8402f); }
+  .day, .time { flex: none; min-height: 48px; border-radius: 999px; border: 1px solid var(--color-line); background: #fff; font-weight: 600; padding: 0 1rem; font-size: 15px; }
+  .day { scroll-snap-align: start; display: grid; place-items: center; min-width: 5.6rem; padding: .4rem .9rem; line-height: 1.2; border-radius: 1rem; }
+  .day small { font-weight: 500; color: var(--color-mute); }
+  .day[aria-selected='true'], .time[aria-selected='true'] { background: var(--color-red); border-color: var(--color-red); color: #fff; }
+  .day[aria-selected='true'] small { color: #ffe1e3; }
+  .day:disabled { opacity: .45; text-decoration: line-through; }
+  .err { display: block; min-height: 1.2em; color: var(--color-red-deep); font-size: 14px; font-weight: 500; }
+</style>
+
+<script>
+  const TZ = 'America/Chicago';
+  const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
+  const form = $<HTMLFormElement>('#book');
+  const daysEl = $('#days'), timesEl = $('#times'), msg = $('#avail-msg'), sun = $('#sun');
+  const summary = $('#summary'), submit = $<HTMLButtonElement>('#submit'), formMsg = $('#form-msg');
+  let selDay = '', selTime = '';
+  let data: { date: string; times: string[] }[] = [];
+  let duration = 45;
+
+  const service = () => {
+    const kind = (form.elements.namedItem('kind') as RadioNodeList).value;
+    return kind === 'assessment' ? 'assessment' : (form.elements.namedItem('area') as RadioNodeList).value;
+  };
+  const dayLabel = (d: string) => {
+    const [y, m, dd] = d.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, dd, 12));
+    return { wd: dt.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }), md: dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) };
+  };
+  const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+  const minutesOf = (iso: string) => { const p = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(iso)); return +p.find((x) => x.type === 'hour')!.value * 60 + +p.find((x) => x.type === 'minute')!.value; };
+
+  function moveSun(iso?: string) {
+    const frac = iso ? Math.min(1, Math.max(0, (minutesOf(iso) - 480) / 540)) : 0.5;
+    sun.style.left = `${8 + frac * 84}%`;
+    sun.style.bottom = `${Math.sin(Math.PI * frac) * 40 - 8}px`;
+  }
+
+  function renderDays() {
+    daysEl.innerHTML = '';
+    for (const d of data) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'day'; b.setAttribute('role', 'option');
+      const l = dayLabel(d.date);
+      b.innerHTML = `<span></span><small></small>`;
+      b.querySelector('span')!.textContent = l.wd; b.querySelector('small')!.textContent = l.md;
+      b.disabled = d.times.length === 0;
+      b.setAttribute('aria-selected', String(d.date === selDay));
+      b.setAttribute('aria-label', `${l.wd} ${l.md}${b.disabled ? ', full' : ''}`);
+      b.addEventListener('click', () => { selDay = d.date; selTime = ''; renderDays(); renderTimes(); update(); });
+      daysEl.appendChild(b);
+    }
+  }
+
+  function renderTimes() {
+    timesEl.innerHTML = '';
+    const d = data.find((x) => x.date === selDay);
+    if (!d) return;
+    for (const t of d.times) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'time'; b.setAttribute('role', 'option');
+      b.textContent = timeLabel(t);
+      b.setAttribute('aria-selected', String(t === selTime));
+      b.addEventListener('click', () => { selTime = t; renderTimes(); update(); });
+      timesEl.appendChild(b);
+    }
+  }
+
+  function update() {
+    moveSun(selTime || undefined);
+    const ready = !!selTime;
+    submit.disabled = !ready;
+    if (ready) {
+      const l = dayLabel(selDay);
+      summary.textContent = `${l.wd}, ${l.md} at ${timeLabel(selTime)} · ${duration} min`;
+    } else summary.textContent = selDay ? 'Now pick a time.' : 'Pick a day and time above.';
+  }
+
+  async function load() {
+    msg.textContent = 'Loading open times…';
+    selTime = '';
+    try {
+      const r = await fetch(`/api/availability?service=${service()}&days=31`);
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      data = j.days; duration = j.duration;
+      if (!data.find((d) => d.date === selDay && d.times.length)) selDay = data.find((d) => d.times.length)?.date ?? '';
+      msg.textContent = data.some((d) => d.times.length) ? '' : 'No open times in the next few weeks. Please call the studio.';
+    } catch (e: any) {
+      data = [];
+      msg.innerHTML = '';
+      msg.append(`${e?.message || 'Online booking is not available right now.'} Call `);
+      const a = document.createElement('a'); a.href = 'tel:+18062724000'; a.className = 'text-red-deep underline'; a.textContent = '(806) 272-4000'; msg.append(a, ' to book.');
+    }
+    renderDays(); renderTimes(); update();
+  }
+
+  form.addEventListener('change', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.name === 'kind') ($('#session-opts') as HTMLElement).hidden = t.value !== 'session';
+    if (t.name === 'kind' || t.name === 'area') load();
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    formMsg.textContent = '';
+    document.querySelectorAll('.err').forEach((el) => (el.textContent = ''));
+    const f = new FormData(form);
+    submit.disabled = true; submit.textContent = 'Booking…';
+    try {
+      const r = await fetch('/api/book', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          service: service(), start: selTime, name: f.get('name'), phone: f.get('phone'), email: f.get('email'),
+          goal: f.get('goal'), payType: f.get('payType'), smsConsent: (document.getElementById('f-sms') as HTMLInputElement).checked, company: f.get('company'),
+        }),
+      });
+      const j = await r.json();
+      if (!r.ok) {
+        formMsg.textContent = j.error ?? 'Something went wrong.';
+        for (const [k, v] of Object.entries(j.fields ?? {})) { const el = document.querySelector(`.err[data-for="${k}"]`); if (el) el.textContent = String(v); }
+        if (j.code === 'slot_taken') await load();
+        return;
+      }
+      const l = dayLabel(selDay);
+      form.hidden = true;
+      ($('#done') as HTMLElement).hidden = false;
+      $('#done-when').textContent = `${l.wd}, ${l.md} at ${timeLabel(selTime)}`;
+      const kind = service();
+      $('#done-what').textContent = kind === 'assessment' ? 'Free assessment & demo' : kind === 'session-full' ? 'Full-body session' : 'Targeted session';
+      if (j.token) ($('#done-link') as HTMLAnchorElement).href = `/visit/${j.token}`;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch {
+      formMsg.textContent = 'Could not reach the studio. Check your connection, or call (806) 272-4000.';
+    } finally {
+      submit.disabled = !selTime; submit.textContent = 'Book it';
+    }
+  });
+
+  const params = new URLSearchParams(location.search);
+  if (params.get('visit') === 'session') {
+    (form.querySelector('input[name=kind][value=session]') as HTMLInputElement).checked = true;
+    ($('#session-opts') as HTMLElement).hidden = false;
+  }
+  load();
+</script>

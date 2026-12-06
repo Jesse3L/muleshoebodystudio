@@ -1,0 +1,46 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHero from '../components/PageHero.astro';
+import CtaBand from '../components/CtaBand.astro';
+import { site } from '../site';
+const p = site.prices;
+const per = (total: number, n: number) => `$${Math.round(total / n)} a session`;
+const plans = [
+  { name: '12-session plan', price: `$${p.plan12.toLocaleString()}`, note: per(p.plan12, 12), points: ['All 12 panels every visit', 'About 6 weeks at two visits a week', 'Measurements through the plan'] },
+  { name: '24-session plan', price: `$${p.plan24.toLocaleString()}`, note: per(p.plan24, 24), points: ['All 12 panels every visit', 'About 12 weeks at two visits a week', 'The best value per session'], best: true },
+  { name: 'Maintenance', price: `$${p.maintenance}`, note: 'a month', points: ['For clients who finished a plan', 'Keep your results with regular visits', 'Billed monthly'] },
+];
+---
+<Base title="Prices & Plans: Red Light Body Contouring | Muleshoe Body Studio" description={`Free assessment. Single sessions $${p.single}. 12 sessions $${p.plan12.toLocaleString()}, 24 sessions $${p.plan24.toLocaleString()}, maintenance $${p.maintenance}/month. Muleshoe, TX.`}>
+  <PageHero title="Plans and prices" lead="Your first visit is free. After that, pay per session or save with a plan." />
+  <main class="bg-white">
+    <section class="mx-auto max-w-[1240px] px-4 py-16 sm:px-8">
+      <div class="grid gap-4 border-b border-line pb-10 sm:grid-cols-2">
+        <div><p class="text-lg font-semibold">Free assessment & demo</p><p class="text-mute">30–45 minutes. Goals, measurements and a short demo.</p><p class="mt-2 font-display text-3xl font-extrabold text-red-deep">Free</p></div>
+        <div><p class="text-lg font-semibold">Single session</p><p class="text-mute">Targeted or full-body, 20–25 minutes.</p><p class="mt-2 font-display text-3xl font-extrabold text-red-deep">${p.single}</p></div>
+      </div>
+      <div class="mt-10 grid gap-6 lg:grid-cols-3">
+        {plans.map((x) => (
+          <article class={`flex flex-col rounded-[2rem] p-7 ${x.best ? 'bg-night text-white' : 'bg-blush'}`}>
+            <h2 class="font-display text-2xl font-extrabold">{x.name}</h2>
+            <p class="mt-4"><span class="font-display text-5xl font-extrabold">{x.price}</span> <span class={x.best ? 'text-[#f0d4dc]' : 'text-mute'}>{x.note}</span></p>
+            <ul class="mt-6 flex-1 space-y-2">{x.points.map((pt) => <li class="flex gap-2"><span class="text-red" aria-hidden="true">●</span>{pt}</li>)}</ul>
+          </article>
+        ))}
+      </div>
+    </section>
+    <section class="bg-blush">
+      <div class="prose-studio mx-auto max-w-[900px] px-4 py-14 text-[17px] sm:px-8">
+        <h2>Paying over time</h2>
+        <p>Plans are paid up front. If you'd rather spread the cost, we'll offer financing through Affirm and Klarna at checkout, with 0% options for qualified buyers. Online plan checkout is coming soon; for now, plans are sold at the studio.</p>
+        <h2>The fine print, in plain words</h2>
+        <ul>
+          <li>No missed-visit fees. Every session you paid for stays yours.</li>
+          <li>The first visit is non-refundable, and plans are non-refundable after your 6th visit.</li>
+          <li>Prices may change; the price you paid for a plan won't.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+  <CtaBand />
+</Base>

@@ -1,0 +1,57 @@
+---
+import { Image } from 'astro:assets';
+import Base from '../../layouts/Base.astro';
+import PageHero from '../../components/PageHero.astro';
+import CtaBand from '../../components/CtaBand.astro';
+import { treatments, type Treatment } from '../../content/treatments';
+import { site } from '../../site';
+import waist from '../../assets/body-contouring-waist.png';
+import weight from '../../assets/weight-loss.png';
+import cellulite from '../../assets/cellulite-reduction.png';
+import arm from '../../assets/skin-tightening-arm.jpg';
+import studio from '../../assets/invisa-red-elite-studio.jpg';
+
+export function getStaticPaths() {
+  return treatments.map((t) => ({ params: { slug: t.slug }, props: { t } }));
+}
+const { t } = Astro.props as { t: Treatment };
+const img = { waist, weight, cellulite, arm, studio }[t.image];
+const note = {
+  cleared: 'This is the invisa-RED\'s FDA-cleared use: temporary reduction of waist, hip and thigh circumference.',
+  research: 'This benefit comes from published research on red and near-infrared light in general. It is not a cleared use of the invisa-RED, and results vary.',
+  support: 'The invisa-RED is cleared for temporary reduction of waist, hip and thigh circumference. Sessions support your plan; they don\'t replace it.',
+}[t.status];
+const schema = [
+  { '@context': 'https://schema.org', '@type': 'Service', name: t.name, provider: { '@id': `${site.url}/#business` }, areaServed: site.city, description: t.description },
+  { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: t.faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) },
+];
+const others = treatments.filter((x) => x.slug !== t.slug);
+---
+<Base title={t.seoTitle} description={t.description} schema={schema}>
+  <PageHero title={t.name} lead={t.lead} crumb={['/treatments', 'All treatments']} />
+  <main class="bg-white">
+    <div class="mx-auto grid max-w-[1240px] gap-12 px-4 py-16 sm:px-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,.7fr)]">
+      <article class="prose-studio text-[17px]">
+        <p class={`rounded-2xl p-4 text-[15px] ${t.status === 'cleared' ? 'bg-[#e8f5ee] text-[#174d31]' : 'bg-[#e9f3fb] text-[#173d5c]'}`}>{note}</p>
+        {t.sections.map((s) => (<><h2>{s.h}</h2>{s.p.map((p) => <p>{p}</p>)}</>))}
+        <h2>Questions</h2>
+        {t.faq.map((f) => (<><h3>{f.q}</h3><p>{f.a}</p></>))}
+      </article>
+      <aside class="space-y-6 lg:sticky lg:top-6 lg:self-start">
+        <div class="overflow-hidden rounded-[2rem] bg-blush">
+          <Image src={img} alt="" class="aspect-[4/5] w-full object-cover" widths={[400, 700]} sizes="(min-width: 1024px) 420px, 100vw" />
+        </div>
+        <div class="rounded-[2rem] bg-night p-6 text-white">
+          <p class="font-display text-xl font-bold">Not sure it's right for you?</p>
+          <p class="mt-2 text-[#f0d4dc]">The assessment and demo is free. We'll measure, talk through your goal and let you feel the light.</p>
+          <a href="/book" class="btn btn-red mt-5 w-full">Book a free assessment</a>
+        </div>
+        <nav aria-label="Other treatments">
+          <p class="font-semibold">Other treatments</p>
+          <ul class="mt-2">{others.map((o) => <li><a href={`/treatments/${o.slug}`} class="block border-b border-line py-2.5 text-mute hover:text-red">{o.name}</a></li>)}</ul>
+        </nav>
+      </aside>
+    </div>
+  </main>
+  <CtaBand />
+</Base>
