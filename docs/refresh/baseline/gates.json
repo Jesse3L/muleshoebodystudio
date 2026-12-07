@@ -1,0 +1,72 @@
+{
+ "/": {
+  "axe390": [],
+  "axe1440": [],
+  "lh": {
+   "performance": 100,
+   "accessibility": 100,
+   "best-practices": 96,
+   "seo": 100
+  },
+  "lhFails": [
+   "errors-in-console",
+   "label-content-name-mismatch"
+  ]
+ },
+ "/plans/": {
+  "axe390": [],
+  "axe1440": [],
+  "lh": {
+   "performance": 100,
+   "accessibility": 100,
+   "best-practices": 96,
+   "seo": 100
+  },
+  "lhFails": [
+   "errors-in-console",
+   "label-content-name-mismatch"
+  ]
+ },
+ "/treatments/body-contouring/": {
+  "axe390": [],
+  "axe1440": [],
+  "lh": {
+   "performance": 99,
+   "accessibility": 100,
+   "best-practices": 96,
+   "seo": 100
+  },
+  "lhFails": [
+   "errors-in-console",
+   "label-content-name-mismatch"
+  ]
+ },
+ "/how-it-works/": {
+  "axe390": [],
+  "axe1440": [],
+  "lh": {
+   "performance": 100,
+   "accessibility": 100,
+   "best-practices": 96,
+   "seo": 100
+  },
+  "lhFails": [
+   "errors-in-console",
+   "label-content-name-mismatch"
+  ]
+ },
+ "/book/": {
+  "axe390": [],
+  "axe1440": [],
+  "lh": {
+   "performance": 99,
+   "accessibility": 100,
+   "best-practices": 96,
+   "seo": 100
+  },
+  "lhFails": [
+   "errors-in-console",
+   "label-content-name-mismatch"
+  ]
+ }
+}

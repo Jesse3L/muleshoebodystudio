@@ -1,0 +1,25 @@
+== /
+      2 [dark-glow] Colored box-shadow glow (#e0262f) on dark background
+      1 [line-length] ~178 chars on 2 of 2 rendered lines (aim for <80)
+      1 [low-contrast] 4.1:1 (need 4.5:1) — text #d9b3bf on #962d39 (gradient on footer.dusk)
+      1 [repeating-stripes-gradient] repeating-gradient decorative stripes
+      1 [straggler] "Chiropractic." alone on the last of 4 lines (17% of the measure)
+      1 [straggler] "Chiropractic." alone on the last of 4 lines (26% of the measure)
+== /plans/
+      1 [dark-glow] Colored box-shadow glow (#e0262f) on dark background
+      1 [line-length] ~178 chars on 2 of 2 rendered lines (aim for <80)
+      1 [line-length] ~98 chars on 2 of 3 rendered lines (aim for <80)
+      1 [low-contrast] 4.1:1 (need 4.5:1) — text #d9b3bf on #962d39 (gradient on footer.dusk)
+      1 [repeating-stripes-gradient] repeating-gradient decorative stripes
+      1 [straggler] "Chiropractic." alone on the last of 4 lines (26% of the measure)
+== /treatments/body-contouring/
+      2 [dark-glow] Colored box-shadow glow (#e0262f) on dark background
+      1 [line-length] ~178 chars on 2 of 2 rendered lines (aim for <80)
+      1 [line-length] ~92 chars on 2 of 3 rendered lines (aim for <80)
+      1 [line-length] ~96 chars on 2 of 2 rendered lines (aim for <80)
+      1 [line-length] ~96 chars on 3 of 4 rendered lines (aim for <80)
+      1 [line-length] ~97 chars on 2 of 3 rendered lines (aim for <80)
+      1 [low-contrast] 4.1:1 (need 4.5:1) — text #d9b3bf on #962d39 (gradient on footer.dusk)
+      1 [repeating-stripes-gradient] repeating-gradient decorative stripes
+      1 [straggler] "Chiropractic." alone on the last of 4 lines (26% of the measure)
+      1 [straggler] "circumference." alone on the last of 2 lines (18% of the measure)

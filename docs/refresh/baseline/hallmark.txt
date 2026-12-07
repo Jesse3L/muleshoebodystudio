@@ -1,0 +1,371 @@
+dist/client/book/index.html
+  FAIL 2a :1 purple-to-pink gradient on .horizon-pick | fix: One anchor hue; drop the gradient
+  FAIL 7a :1 pure #fff: background: #fff (.day,.time) | fix: Tint the base toward the anchor hue
+  FAIL 7a :1 pure #fff: color: #fff (.day[aria-selected=true],.time[aria-selected=true])
+  FAIL 10a :2 transition-[left,bottom] on <div class="sun absolute h-24 w-24 -transla…"> | fix: Name the properties: transition-colors, transition-opacity or transition-transform
+  FAIL 19 :2 dash "–" in copy | fix: A comma, a colon, a full stop or parentheses; never a dash
+  FAIL 20 :1 no Hallmark stamp on the first non-empty line of any CSS | fix: The stamp comment is line 1 of the CSS; only @charset may precede it
+  FAIL 26a :1 no :focus-visible styling anywhere | fix: A focus ring at 3:1 or better, instant
+  FAIL 27 :2 motion utilities (a transition on a transform) with no motion-reduce: or motion-safe: variant anywhere | fix: Add motion-reduce: fallbacks, or put the motion behind motion-safe:
+  FAIL 34 :1 no overflow-x: clip on html and body | fix: overflow-x: clip on both html and body
+  FAIL 39a :1 disabled via opacity alone on .day:disabled | fix: Three disabled channels: fill, ink and cursor, plus the disabled attribute
+  FAIL 48 :1 colour literal #fff2f3 outside tokens (background on .choice:has(input:checked)) | fix: Lift the value into the token block
+  FAIL 48 :1 colour literal #2a1230 outside tokens (background on .horizon-pick)
+  FAIL 48 :1 colour literal #6b1a2b outside tokens (background on .horizon-pick)
+  FAIL 48 :1 colour literal #b8402f outside tokens (background on .horizon-pick)
+  FAIL 48 :1 colour literal #fff outside tokens (background on .day,.time)
+  FAIL 48 :1 colour literal #fff outside tokens (color on .day[aria-selected=true],.tim…)
+  FAIL 48 :1 colour literal #ffe1e3 outside tokens (color on .day[aria-selected=true] small)
+  FAIL 48 :2 colour literal text-[#fbecef] in a class on <span class="leading-none text-[#fbecef]"> | fix: Lift the value into the token block (@theme or :root) and use its utility name
+  FAIL 48 :2 colour literal text-[#ffb3b8] in a class on <span class="mt-1 block text-[.8rem] font-se…">
+  FAIL 48 :2 colour literal text-[#f3d6de] in a class on <nav class="hidden items-center gap-1 text-…">
+  FAIL 48 :2 colour literal text-[#fbecef] in a class on <a class="block rounded-xl px-4 py-3 text…">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <p class="mt-3 text-lg text-[#f0d4dc]">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <div class="absolute bottom-10 left-4 text-…">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <div class="absolute bottom-10 right-4 text…">
+  FAIL 48 :2 colour literal accent-[#e0262f] in a class on <input class="mt-1 h-5 w-5 flex-none accent-[…">
+  FAIL 48 :2 colour literal text-[#ffb3b8] in a class on <p class="mt-2 text-[#ffb3b8]">
+  FAIL 48 :2 colour literal text-[#ffb3b8] in a class on <p class="text-[#ffb3b8]">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-sm text-[#f0d4dc]">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <p class="mt-3 text-[#f0d4dc]">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <ul class="mt-3 space-y-2 text-[#f0d4dc]">
+  FAIL 48 :2 colour literal text-[#d9b3bf] in a class on <p class="mt-6 text-sm text-[#d9b3bf]">
+  REFLEX 26b :1 no :active styling anywhere | fix: All eight states; guard: not a form control, no aria-disabled anywhere
+  WARN 49 :2 long clickable label "View or cancel your visit" without nowrap | fix: Shorten the label or set nowrap
+  WARN 58 :2 hero paragraph runs 14 words | fix: One sentence, twelve words or fewer
+  WARN F1 :2 straight quote in prose x5 (first: 1. What's this visit?) | fix: Use typographic quotes: “ ” ’
+dist/client/_astro/Base.7w3vcxUE.css
+  FAIL 7a :2 pure #fff: color: #fff (.btn-red)
+  FAIL 7a :2 pure #fff: background: #fff (.field)
+  FAIL 7a :2 pure #fff: background: #fff (body)
+  FAIL 10a :2 transitioning left on .transition-\[left\,bottom\] | fix: Animate transform or opacity instead
+  FAIL 15 :2 .transition transitions outline while :focus-visible sets it (the ring fades in) | fix: Rings appear instantly: transition the hover property only, or draw the ring with a property that is not transitioned
+  FAIL 15 :2 .transition-colors transitions outline while :focus-visible sets it (the ring fades in)
+  FAIL 20 :1 no Hallmark stamp on the first non-empty line of any CSS
+  FAIL 39a :2 disabled via opacity alone on .disabled\:opacity-50:disabled
+  FAIL 48 :2 colour literal #fff outside tokens (--tw-ring-offset-color on *,:before,:after,::backdrop)
+  FAIL 48 :2 colour literal #fff outside tokens (--color-white on :root,:host)
+  FAIL 48 :2 colour literal #1a0a16 outside tokens (--color-night on :root,:host)
+  FAIL 48 :2 colour literal #22111b outside tokens (--color-ink on :root,:host)
+  FAIL 48 :2 colour literal #6d5662 outside tokens (--color-mute on :root,:host)
+  FAIL 48 :2 colour literal #fbf3f5 outside tokens (--color-blush on :root,:host)
+  FAIL 48 :2 colour literal #eadbe0 outside tokens (--color-line on :root,:host)
+  FAIL 48 :2 colour literal #e0262f outside tokens (--color-red on :root,:host)
+  FAIL 48 :2 colour literal #b5121d outside tokens (--color-red-deep on :root,:host)
+  FAIL 48 :2 colour literal #8cc8ee outside tokens (--color-sky on :root,:host)
+  FAIL 48 :2 colour literal #2a78b0 outside tokens (--color-sky-deep on :root,:host)
+  FAIL 48 :2 colour literal #1f7a4a outside tokens (--color-sage on :root,:host)
+  FAIL 48 :2 colour literal #fff outside tokens (color on .btn-red)
+  FAIL 48 :2 colour literal #e0262fcc outside tokens (box-shadow on .btn-red)
+  FAIL 48 :2 colour literal #ffffff14 outside tokens (background on .btn-ghost:hover)
+  FAIL 48 :2 colour literal #fff outside tokens (background on .field)
+  FAIL 48 :2 colour literal #e0262f26 outside tokens (box-shadow on .field:focus)
+  FAIL 48 :2 colour literal #ffffff1a outside tokens (border-color on .border-white\/10)
+  FAIL 48 :2 colour literal #e8f5ee outside tokens (background-color on .bg-\[\#e8f5ee\])
+  FAIL 48 :2 colour literal #e9f3fb outside tokens (background-color on .bg-\[\#e9f3fb\])
+  FAIL 48 :2 colour literal #f3eef0 outside tokens (background-color on .bg-\[\#f3eef0\])
+  FAIL 48 :2 colour literal #fde8ea outside tokens (background-color on .bg-\[\#fde8ea\])
+  FAIL 48 :2 colour literal #fdf0e6 outside tokens (background-color on .bg-\[\#fdf0e6\])
+  FAIL 48 :2 colour literal #1a0a16f2 outside tokens (background-color on .bg-night\/95)
+  FAIL 48 :2 colour literal #ffffff1a outside tokens (background-color on .bg-white\/10)
+  FAIL 48 :2 colour literal #ffffff26 outside tokens (background-color on .bg-white\/15)
+  FAIL 48 :2 colour literal #173d5c outside tokens (color on .text-\[\#173d5c\])
+  FAIL 48 :2 colour literal #174d31 outside tokens (color on .text-\[\#174d31\])
+  FAIL 48 :2 colour literal #cfa9b5 outside tokens (color on .text-\[\#cfa9b5\])
+  FAIL 48 :2 colour literal #d9b3bf outside tokens (color on .text-\[\#d9b3bf\])
+  FAIL 48 :2 colour literal #f0d4dc outside tokens (color on .text-\[\#f0d4dc\])
+  FAIL 48 :2 colour literal #f3d6de outside tokens (color on .text-\[\#f3d6de\])
+  FAIL 48 :2 colour literal #f6e3e8 outside tokens (color on .text-\[\#f6e3e8\])
+  FAIL 48 :2 colour literal #fbecef outside tokens (color on .text-\[\#fbecef\])
+  FAIL 48 :2 colour literal #ffb3b8 outside tokens (color on .text-\[\#ffb3b8\])
+  FAIL 48 :2 colour literal #ffd1c4 outside tokens (color on .text-\[\#ffd1c4\])
+  FAIL 48 :2 colour literal #e0262f outside tokens (accent-color on .accent-\[\#e0262f\])
+  FAIL 48 :2 colour literal #00000040 outside tokens (--tw-shadow on .shadow-2xl)
+  FAIL 48 :2 colour literal #ffffff1a outside tokens (--tw-ring-color on .ring-white\/10)
+  FAIL 48 :2 colour literal #0000008c outside tokens (--tw-drop-shadow-size on .drop-shadow-\[0_30px_50px_rg…)
+  FAIL 48 :2 colour literal #ffffff1a outside tokens (background-color on .hover\:bg-white\/10:hover)
+  FAIL 48 :2 colour literal #fff outside tokens (background on body)
+  FAIL 48 :2 colour literal #fbecef outside tokens (color on .dusk)
+  FAIL 48 :2 colour literal #ff5a5073 outside tokens (background on .dusk)
+  FAIL 48 :2 colour literal #1a0a16 outside tokens (background on .dusk)
+  FAIL 48 :2 colour literal #2e1028 outside tokens (background on .dusk)
+  FAIL 48 :2 colour literal #5a1730 outside tokens (background on .dusk)
+  FAIL 48 :2 colour literal #7a1d2c outside tokens (background on .dusk)
+  FAIL 48 :2 colour literal #ff8a7a outside tokens (background on .horizon-line)
+  FAIL 48 :2 colour literal #ffd1c4 outside tokens (background on .horizon-line)
+  FAIL 48 :2 colour literal #24091a outside tokens (background on .ground)
+  FAIL 48 :2 colour literal #12050d outside tokens (background on .ground)
+  FAIL 48 :2 colour literal #ff6b6b29 outside tokens (background-image on .furrows)
+  FAIL 48 :2 colour literal #000 outside tokens (-webkit-mask-image on .furrows)
+  FAIL 48 :2 colour literal #000 outside tokens (mask-image on .furrows)
+  FAIL 48 :2 colour literal #ffd9cc outside tokens (background on .sun)
+  FAIL 48 :2 colour literal #ff8a6a outside tokens (background on .sun)
+  FAIL 48 :2 colour literal #ff3b3f outside tokens (background on .sun)
+  REFLEX 7b :2 pure #fff: --color-white: #fff (:root,:host) | fix: Tint the base toward the anchor hue
+dist/client/faq/index.html
+  FAIL 19 :1 dash "–" in copy
+  FAIL 26a :1 no :focus-visible styling anywhere
+  FAIL 27 :1 motion utilities (a transition on a transform) with no motion-reduce: or motion-safe: variant anywhere
+  FAIL 34 :1 no overflow-x: clip on html and body
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <span class="leading-none text-[#fbecef]">
+  FAIL 48 :1 colour literal text-[#ffb3b8] in a class on <span class="mt-1 block text-[.8rem] font-se…">
+  FAIL 48 :1 colour literal text-[#f3d6de] in a class on <nav class="hidden items-center gap-1 text-…">
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <a class="block rounded-xl px-4 py-3 text…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-sm text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-3 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <ul class="mt-3 space-y-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#d9b3bf] in a class on <p class="mt-6 text-sm text-[#d9b3bf]">
+  REFLEX 26b :1 no :active styling anywhere
+  WARN 58 :1 598 visible words on the page (450 at most) | fix: Cut copy: one idea per screen, sections become objects
+  WARN F1 :1 straight quote in prose x5 (first: the manufacturer&#39;s trial pe)
+dist/client/find-us/index.html
+  FAIL 19 :1 dash "–" in copy
+  FAIL 26a :1 no :focus-visible styling anywhere
+  FAIL 34 :1 no overflow-x: clip on html and body
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <span class="leading-none text-[#fbecef]">
+  FAIL 48 :1 colour literal text-[#ffb3b8] in a class on <span class="mt-1 block text-[.8rem] font-se…">
+  FAIL 48 :1 colour literal text-[#f3d6de] in a class on <nav class="hidden items-center gap-1 text-…">
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <a class="block rounded-xl px-4 py-3 text…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-2xl text-lg leading-…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-sm text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-3 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <ul class="mt-3 space-y-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#d9b3bf] in a class on <p class="mt-6 text-sm text-[#d9b3bf]">
+  REFLEX 26b :1 no :active styling anywhere
+  WARN F1 :1 straight quote in prose x2 (first: n on the areas we're treating.)
+dist/client/how-it-works/index.html
+  FAIL 19 :2 dash "–" in copy
+  FAIL 20 :1 no Hallmark stamp on the first non-empty line of any CSS
+  FAIL 26a :1 no :focus-visible styling anywhere
+  FAIL 34 :1 no overflow-x: clip on html and body
+  FAIL 48 :2 colour literal text-[#fbecef] in a class on <span class="leading-none text-[#fbecef]">
+  FAIL 48 :2 colour literal text-[#ffb3b8] in a class on <span class="mt-1 block text-[.8rem] font-se…">
+  FAIL 48 :2 colour literal text-[#f3d6de] in a class on <nav class="hidden items-center gap-1 text-…">
+  FAIL 48 :2 colour literal text-[#fbecef] in a class on <a class="block rounded-xl px-4 py-3 text…">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-2xl text-lg leading-…">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <label class="mt-6 block text-[15px] text-[#f…">
+  FAIL 48 :2 colour literal accent-[#e0262f] in a class on <input class="mt-2 w-full accent-[#e0262f]">
+  FAIL 48 :2 colour literal text-[#f6e3e8] in a class on <p class="mt-4 min-h-[5.5rem] text-[17px]…">
+  FAIL 48 :2 colour literal text-[#cfa9b5] in a class on <p class="mt-2 text-sm text-[#cfa9b5]">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <p class="mt-2 text-[#f0d4dc]">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-sm text-[#f0d4dc]">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <p class="mt-3 text-[#f0d4dc]">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <ul class="mt-3 space-y-2 text-[#f0d4dc]">
+  FAIL 48 :2 colour literal text-[#d9b3bf] in a class on <p class="mt-6 text-sm text-[#d9b3bf]">
+  FAIL 63 :2 middle-dot meta string "Red · 680 nm Near-infrared · 980 nm" | fix: Line breaks, columns or hairlines; one dot in a byline at most
+  REFLEX 26b :1 no :active styling anywhere
+  REFLEX 26b :1 no :disabled styling anywhere
+  WARN 58 :2 hero paragraph runs 23 words
+  WARN F1 :2 straight quote in prose x5 (first: s of warmth. Here&#39;s what&#39)
+dist/client/index.html
+  FAIL 19 :2 dash "–" in copy
+  FAIL 20 :1 no Hallmark stamp on the first non-empty line of any CSS
+  FAIL 26a :1 no :focus-visible styling anywhere
+  FAIL 27 :2 motion utilities (a transition on a transform) with no motion-reduce: or motion-safe: variant anywhere
+  FAIL 34 :1 no overflow-x: clip on html and body
+  FAIL 48 :2 colour literal text-[#fbecef] in a class on <span class="leading-none text-[#fbecef]">
+  FAIL 48 :2 colour literal text-[#ffb3b8] in a class on <span class="mt-1 block text-[.8rem] font-se…">
+  FAIL 48 :2 colour literal text-[#f3d6de] in a class on <nav class="hidden items-center gap-1 text-…">
+  FAIL 48 :2 colour literal text-[#fbecef] in a class on <a class="block rounded-xl px-4 py-3 text…">
+  FAIL 48 :2 colour literal text-[#ffb3b8] in a class on <p class="text-[15px] font-semibold text-…">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <p class="mt-6 max-w-xl text-lg leading-r…">
+  FAIL 48 :2 colour literal text-[#ffd1c4] in a class on <p class="mt-5 min-h-[1.5rem] text-[15px]…">
+  FAIL 48 :2 colour literal drop-shadow-[0_30px_50px_rgba(0,0,0,.55)] in a class on <img class="absolute bottom-0 left-1/2 h-fu…">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <p class="mt-5 text-lg leading-relaxed te…">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <label class="mt-6 block text-[15px] text-[#f…">
+  FAIL 48 :2 colour literal accent-[#e0262f] in a class on <input class="mt-2 w-full accent-[#e0262f]">
+  FAIL 48 :2 colour literal text-[#f6e3e8] in a class on <p class="mt-4 min-h-[5.5rem] text-[17px]…">
+  FAIL 48 :2 colour literal text-[#cfa9b5] in a class on <p class="mt-2 text-sm text-[#cfa9b5]">
+  FAIL 48 :2 colour literal text-[#ffb3b8] in a class on <a class="text-[#ffb3b8] underline underl…">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <p class="mx-auto mt-5 max-w-xl text-lg t…">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-sm text-[#f0d4dc]">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <p class="mt-3 text-[#f0d4dc]">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <ul class="mt-3 space-y-2 text-[#f0d4dc]">
+  FAIL 48 :2 colour literal text-[#d9b3bf] in a class on <p class="mt-6 text-sm text-[#d9b3bf]">
+  FAIL 63 :2 middle-dot meta string "Red · 680 nm Near-infrared · 980 nm"
+  FAIL 63 :2 arrow glued to the label "What light does inside your cells →" | fix: A verb as the label; the link already says it goes somewhere
+  REFLEX 26b :1 no :active styling anywhere
+  REFLEX 26b :1 no :disabled styling anywhere
+  WARN 58 :1 945 visible words on the page (450 at most)
+  WARN 58 :2 hero paragraph runs 31 words
+  WARN F1 :2 straight quote in prose x10 (first: You shouldn't have to driv)
+dist/client/plans/index.html
+  FAIL 19 :1 dash "–" in copy
+  FAIL 26a :1 no :focus-visible styling anywhere
+  FAIL 34 :1 no overflow-x: clip on html and body
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <span class="leading-none text-[#fbecef]">
+  FAIL 48 :1 colour literal text-[#ffb3b8] in a class on <span class="mt-1 block text-[.8rem] font-se…">
+  FAIL 48 :1 colour literal text-[#f3d6de] in a class on <nav class="hidden items-center gap-1 text-…">
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <a class="block rounded-xl px-4 py-3 text…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-2xl text-lg leading-…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <span class="text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-sm text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-3 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <ul class="mt-3 space-y-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#d9b3bf] in a class on <p class="mt-6 text-sm text-[#d9b3bf]">
+  REFLEX 26b :1 no :active styling anywhere
+  WARN 58 :1 hero paragraph runs 15 words
+  WARN F1 :1 straight quote in prose x4 (first: up front. If you'd rather sprea)
+dist/client/safety/index.html
+  FAIL 19 :1 dash "–" in copy
+  FAIL 26a :1 no :focus-visible styling anywhere
+  FAIL 34 :1 no overflow-x: clip on html and body
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <span class="leading-none text-[#fbecef]">
+  FAIL 48 :1 colour literal text-[#ffb3b8] in a class on <span class="mt-1 block text-[.8rem] font-se…">
+  FAIL 48 :1 colour literal text-[#f3d6de] in a class on <nav class="hidden items-center gap-1 text-…">
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <a class="block rounded-xl px-4 py-3 text…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-2xl text-lg leading-…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-sm text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-3 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <ul class="mt-3 space-y-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#d9b3bf] in a class on <p class="mt-6 text-sm text-[#d9b3bf]">
+  REFLEX 26b :1 no :active styling anywhere
+  WARN 58 :1 hero paragraph runs 21 words
+  WARN F1 :1 straight quote in prose x7 (first: fety: Who Shouldn&#39;t Use Red)
+dist/client/science/index.html
+  FAIL 19 :1 dash "–" in copy
+  FAIL 26a :1 no :focus-visible styling anywhere
+  FAIL 34 :1 no overflow-x: clip on html and body
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <span class="leading-none text-[#fbecef]">
+  FAIL 48 :1 colour literal text-[#ffb3b8] in a class on <span class="mt-1 block text-[.8rem] font-se…">
+  FAIL 48 :1 colour literal text-[#f3d6de] in a class on <nav class="hidden items-center gap-1 text-…">
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <a class="block rounded-xl px-4 py-3 text…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-2xl text-lg leading-…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-sm text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-3 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <ul class="mt-3 space-y-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#d9b3bf] in a class on <p class="mt-6 text-sm text-[#d9b3bf]">
+  REFLEX 26b :1 no :active styling anywhere
+  WARN 58 :1 hero paragraph runs 25 words
+  WARN 58 :1 627 visible words on the page (450 at most)
+  WARN F1 :1 straight quote in prose x13 (first: omodulation. Here&#39;s what it)
+dist/client/treatments/aesthetics/index.html
+  FAIL 19 :1 dash "–" in copy
+  FAIL 26a :1 no :focus-visible styling anywhere
+  FAIL 34 :1 no overflow-x: clip on html and body
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <span class="leading-none text-[#fbecef]">
+  FAIL 48 :1 colour literal text-[#ffb3b8] in a class on <span class="mt-1 block text-[.8rem] font-se…">
+  FAIL 48 :1 colour literal text-[#f3d6de] in a class on <nav class="hidden items-center gap-1 text-…">
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <a class="block rounded-xl px-4 py-3 text…">
+  FAIL 48 :1 colour literal text-[#ffb3b8] in a class on <a class="text-[15px] font-semibold text-…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-2xl text-lg leading-…">
+  FAIL 48 :1 colour literal bg-[#e9f3fb] in a class on <p class="rounded-2xl p-4 text-[15px] bg-…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-sm text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-3 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <ul class="mt-3 space-y-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#d9b3bf] in a class on <p class="mt-6 text-sm text-[#d9b3bf]">
+  FAIL 54 :1 eyebrow "Questions" before <h3> | fix: Cut it; the heading already says this (craft.md § 7 has twelve other openings)
+  REFLEX 26b :1 no :active styling anywhere
+  WARN 58 :1 hero paragraph runs 21 words
+  WARN F1 :1 straight quote in prose x5 (first: ur plan; they don&#39;t replace)
+dist/client/treatments/body-contouring/index.html
+  FAIL 19 :1 dash "–" in copy
+  FAIL 26a :1 no :focus-visible styling anywhere
+  FAIL 34 :1 no overflow-x: clip on html and body
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <span class="leading-none text-[#fbecef]">
+  FAIL 48 :1 colour literal text-[#ffb3b8] in a class on <span class="mt-1 block text-[.8rem] font-se…">
+  FAIL 48 :1 colour literal text-[#f3d6de] in a class on <nav class="hidden items-center gap-1 text-…">
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <a class="block rounded-xl px-4 py-3 text…">
+  FAIL 48 :1 colour literal text-[#ffb3b8] in a class on <a class="text-[15px] font-semibold text-…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-2xl text-lg leading-…">
+  FAIL 48 :1 colour literal bg-[#e8f5ee] in a class on <p class="rounded-2xl p-4 text-[15px] bg-…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-sm text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-3 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <ul class="mt-3 space-y-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#d9b3bf] in a class on <p class="mt-6 text-sm text-[#d9b3bf]">
+  FAIL 54 :1 eyebrow "Questions" before <h3>
+  REFLEX 26b :1 no :active styling anywhere
+  WARN 58 :1 hero paragraph runs 28 words
+  WARN 58 :1 481 visible words on the page (450 at most)
+  WARN F1 :1 straight quote in prose x9 (first: is the invisa-RED&#39;s FDA-clea)
+dist/client/treatments/cellulite/index.html
+  FAIL 19 :1 dash "–" in copy
+  FAIL 26a :1 no :focus-visible styling anywhere
+  FAIL 34 :1 no overflow-x: clip on html and body
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <span class="leading-none text-[#fbecef]">
+  FAIL 48 :1 colour literal text-[#ffb3b8] in a class on <span class="mt-1 block text-[.8rem] font-se…">
+  FAIL 48 :1 colour literal text-[#f3d6de] in a class on <nav class="hidden items-center gap-1 text-…">
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <a class="block rounded-xl px-4 py-3 text…">
+  FAIL 48 :1 colour literal text-[#ffb3b8] in a class on <a class="text-[15px] font-semibold text-…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-2xl text-lg leading-…">
+  FAIL 48 :1 colour literal bg-[#e9f3fb] in a class on <p class="rounded-2xl p-4 text-[15px] bg-…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-sm text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-3 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <ul class="mt-3 space-y-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#d9b3bf] in a class on <p class="mt-6 text-sm text-[#d9b3bf]">
+  FAIL 54 :1 eyebrow "Questions" before <h3>
+  REFLEX 26b :1 no :active styling anywhere
+  WARN 58 :1 hero paragraph runs 24 words
+  WARN F1 :1 straight quote in prose x4 (first: ar? We don&#39;t promise)
+dist/client/treatments/index.html
+  FAIL 19 :1 dash "–" in copy
+  FAIL 26a :1 no :focus-visible styling anywhere
+  FAIL 34 :1 no overflow-x: clip on html and body
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <span class="leading-none text-[#fbecef]">
+  FAIL 48 :1 colour literal text-[#ffb3b8] in a class on <span class="mt-1 block text-[.8rem] font-se…">
+  FAIL 48 :1 colour literal text-[#f3d6de] in a class on <nav class="hidden items-center gap-1 text-…">
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <a class="block rounded-xl px-4 py-3 text…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-2xl text-lg leading-…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-sm text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-3 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <ul class="mt-3 space-y-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#d9b3bf] in a class on <p class="mt-6 text-sm text-[#d9b3bf]">
+  REFLEX 26b :1 no :active styling anywhere
+  WARN 58 :1 hero paragraph runs 27 words
+  WARN F1 :1 straight quote in prose x3 (first: t them gone. Here&#39;s what eac)
+dist/client/treatments/skin-tightening/index.html
+  FAIL 19 :1 dash "–" in copy
+  FAIL 26a :1 no :focus-visible styling anywhere
+  FAIL 34 :1 no overflow-x: clip on html and body
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <span class="leading-none text-[#fbecef]">
+  FAIL 48 :1 colour literal text-[#ffb3b8] in a class on <span class="mt-1 block text-[.8rem] font-se…">
+  FAIL 48 :1 colour literal text-[#f3d6de] in a class on <nav class="hidden items-center gap-1 text-…">
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <a class="block rounded-xl px-4 py-3 text…">
+  FAIL 48 :1 colour literal text-[#ffb3b8] in a class on <a class="text-[15px] font-semibold text-…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-2xl text-lg leading-…">
+  FAIL 48 :1 colour literal bg-[#e9f3fb] in a class on <p class="rounded-2xl p-4 text-[15px] bg-…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-sm text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-3 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <ul class="mt-3 space-y-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#d9b3bf] in a class on <p class="mt-6 text-sm text-[#d9b3bf]">
+  FAIL 54 :1 eyebrow "Questions" before <h3>
+  REFLEX 26b :1 no :active styling anywhere
+  WARN 58 :1 hero paragraph runs 21 words
+  WARN F1 :1 straight quote in prose x5 (first: people who weren&#39;t treated.)
+dist/client/treatments/weight-loss-support/index.html
+  FAIL 19 :1 dash "–" in copy
+  FAIL 26a :1 no :focus-visible styling anywhere
+  FAIL 34 :1 no overflow-x: clip on html and body
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <span class="leading-none text-[#fbecef]">
+  FAIL 48 :1 colour literal text-[#ffb3b8] in a class on <span class="mt-1 block text-[.8rem] font-se…">
+  FAIL 48 :1 colour literal text-[#f3d6de] in a class on <nav class="hidden items-center gap-1 text-…">
+  FAIL 48 :1 colour literal text-[#fbecef] in a class on <a class="block rounded-xl px-4 py-3 text…">
+  FAIL 48 :1 colour literal text-[#ffb3b8] in a class on <a class="text-[15px] font-semibold text-…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-2xl text-lg leading-…">
+  FAIL 48 :1 colour literal bg-[#e9f3fb] in a class on <p class="rounded-2xl p-4 text-[15px] bg-…">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-sm text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <p class="mt-3 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#f0d4dc] in a class on <ul class="mt-3 space-y-2 text-[#f0d4dc]">
+  FAIL 48 :1 colour literal text-[#d9b3bf] in a class on <p class="mt-6 text-sm text-[#d9b3bf]">
+  FAIL 54 :1 eyebrow "Questions" before <h3>
+  REFLEX 26b :1 no :active styling anywhere
+  WARN 58 :1 hero paragraph runs 22 words
+  WARN F1 :1 straight quote in prose x14 (first: ople search for &quot;red light)
+sloplint: 300 FAIL, 17 REFLEX, 31 WARN across 15 file(s) and 3 URL(s).
+render tier not run: Failed to launch the browser process:  Code: 1
+
+stderr:
+[1555:1555:1207/181624.318996:ERROR:content/browser/zygote_host/zygote_host_impl_linux.cc:117] Running as root without --no-sandbox is not supported. See https://crbug.com/638180.
+
+TROUBLESHOOTING: https://pptr.dev/troubleshooting
+

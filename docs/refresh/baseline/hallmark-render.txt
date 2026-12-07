@@ -1,0 +1,132 @@
+render tier: 20 screenshots in /home/claude/muleshoebodystudio/dist/client/.hallmark/shots (1280x800, 1440x900, 1920x1080 folds; 1440 and 375 full pages)
+dist/client/index.html
+  FAIL 19 :2 dash "–" in copy | fix: A comma, a colon, a full stop or parentheses; never a dash
+  FAIL 20 :1 no Hallmark stamp on the first non-empty line of any CSS | fix: The stamp comment is line 1 of the CSS; only @charset may precede it
+  FAIL 26a :1 no :focus-visible styling anywhere | fix: A focus ring at 3:1 or better, instant
+  FAIL 27 :2 motion utilities (a transition on a transform) with no motion-reduce: or motion-safe: variant anywhere | fix: Add motion-reduce: fallbacks, or put the motion behind motion-safe:
+  FAIL 34 :1 no overflow-x: clip on html and body | fix: overflow-x: clip on both html and body
+  FAIL 44b :1 [1280px] h1 crosses the 1280x800 fold (bottom 3408px) | fix: Right-size the display clamp to the fold
+  FAIL 44d :1 [1920px] hero text starts 8px from the edge at 1920 | fix: Cap the container at 1360 to 1520px and centre it
+  FAIL 44d :1 [1920px] hero runs past the 1920x1080 screen (hero ends at 4796px) | fix: Cap vw-sized visuals and display sizes
+  FAIL 44d :1 [1920px] 1 text block runs wider than 1600px at 1920 (first: p "The invisa-RED ELITE is FDA ") | fix: Cap the container; hold the measure
+  FAIL 48 :2 colour literal text-[#fbecef] in a class on <span class="leading-none text-[#fbecef]"> | fix: Lift the value into the token block (@theme or :root) and use its utility name
+  FAIL 48 :2 colour literal text-[#ffb3b8] in a class on <span class="mt-1 block text-[.8rem] font-se…">
+  FAIL 48 :2 colour literal text-[#f3d6de] in a class on <nav class="hidden items-center gap-1 text-…">
+  FAIL 48 :2 colour literal text-[#fbecef] in a class on <a class="block rounded-xl px-4 py-3 text…">
+  FAIL 48 :2 colour literal text-[#ffb3b8] in a class on <p class="text-[15px] font-semibold text-…">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <p class="mt-6 max-w-xl text-lg leading-r…">
+  FAIL 48 :2 colour literal text-[#ffd1c4] in a class on <p class="mt-5 min-h-[1.5rem] text-[15px]…">
+  FAIL 48 :2 colour literal drop-shadow-[0_30px_50px_rgba(0,0,0,.55)] in a class on <img class="absolute bottom-0 left-1/2 h-fu…">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <p class="mt-5 text-lg leading-relaxed te…">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <label class="mt-6 block text-[15px] text-[#f…">
+  FAIL 48 :2 colour literal accent-[#e0262f] in a class on <input class="mt-2 w-full accent-[#e0262f]">
+  FAIL 48 :2 colour literal text-[#f6e3e8] in a class on <p class="mt-4 min-h-[5.5rem] text-[17px]…">
+  FAIL 48 :2 colour literal text-[#cfa9b5] in a class on <p class="mt-2 text-sm text-[#cfa9b5]">
+  FAIL 48 :2 colour literal text-[#ffb3b8] in a class on <a class="text-[#ffb3b8] underline underl…">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <p class="mx-auto mt-5 max-w-xl text-lg t…">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <p class="mt-5 max-w-sm text-[#f0d4dc]">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <p class="mt-3 text-[#f0d4dc]">
+  FAIL 48 :2 colour literal text-[#f0d4dc] in a class on <ul class="mt-3 space-y-2 text-[#f0d4dc]">
+  FAIL 48 :2 colour literal text-[#d9b3bf] in a class on <p class="mt-6 text-sm text-[#d9b3bf]">
+  FAIL 49a :1 [320px] control "Plans & prices" wraps to 2 lines (a.rounded-full.px-3.5) | fix: Shorten the label or set nowrap
+  FAIL 49a :1 [320px] control "Plans & prices" wraps to 2 lines (a.block.rounded-xl)
+  FAIL 49a :1 [414px] control "Book a free assessment" wraps to 2 lines (a.btn.btn-red)
+  FAIL 58 :1 [1440px] 459 words on one screen (from y=4750) | fix: One idea per screen: cut to about 80 words, make the section an object
+  FAIL 58 :1 [1440px] hero carries 3 text blocks before its actions | fix: Headline, one sentence, actions; delete the rest
+  FAIL 63 :2 middle-dot meta string "Red · 680 nm Near-infrared · 980 nm" | fix: Line breaks, columns or hairlines; one dot in a byline at most
+  FAIL 63 :2 arrow glued to the label "What light does inside your cells →" | fix: A verb as the label; the link already says it goes somewhere
+  FAIL 76 :1 [1440px] an image that does not load: invisa-red-elite-device.ZwtCNCcd_Z2v96VB, invisa-red-elite-studio.Ckr_gRI2_Jir9c.w | fix: Point it at a file that exists, make it a data-slot placeholder, or remove it
+  REFLEX 26b :1 no :active styling anywhere | fix: All eight states; guard: not a form control, no aria-disabled anywhere
+  REFLEX 26b :1 no :disabled styling anywhere
+  REFLEX 39b :1 [1440px] control height outside 44 to 52px: a.btn 17px, a.btn 17px, button.ld-preset 21px | fix: Marketing controls stand 44 to 52px; app UI 32 to 40px with a 44px hit target
+  REFLEX 44a :1 [1440px] hero content sits low: 716px above it, 0px below | fix: Centre the content in its screen: the space below 1.0 to 1.5 times the space above (a Ledge sits low on purpose; say Ledge in the stamp)
+  REFLEX 44c :1 [1440px] hero runs past the 1440x900 fold (hero ends at 3836px) | fix: Size the display and the visual so the hero is one screen
+  REFLEX 49b :1 [320px] link "Body contouringFewer inches at t" wraps to 3 lines (a.group.grid) | fix: Shorten the label or set nowrap
+  REFLEX 49b :1 [320px] link "Weight-loss supportRed light alo" wraps to 3 lines (a.group.grid)
+  REFLEX 49b :1 [320px] link "CelluliteSmoother-looking skin o" wraps to 3 lines (a.group.grid)
+  REFLEX 49b :1 [320px] link "Skin & collagenFirmer-feeling sk" wraps to 3 lines (a.group.grid)
+  REFLEX 49b :1 [320px] link "Aesthetic sessionsShorter, targe" wraps to 3 lines (a.group.grid)
+  REFLEX 49b :1 [320px] link "1106 W American BlvdMuleshoe, TX" wraps to 2 lines (a.hover:text-white)
+  REFLEX 49b :1 [375px] link "Body contouringFewer inches at t" wraps to 2 lines (a.group.grid)
+  REFLEX 49b :1 [375px] link "CelluliteSmoother-looking skin o" wraps to 2 lines (a.group.grid)
+  REFLEX 49b :1 [375px] link "Skin & collagenFirmer-feeling sk" wraps to 2 lines (a.group.grid)
+  REFLEX 49b :1 [375px] link "Aesthetic sessionsShorter, targe" wraps to 2 lines (a.group.grid)
+  REFLEX 49b :1 [414px] link "Weight-loss supportRed light alo" wraps to 2 lines (a.group.grid)
+  REFLEX 59 :1 [1440px] smallest gap between sections is 0px (gaps: 0, 20, 21, 21, 20, 21, 21, 676, 1429) | fix: 120px or more between sections, by the --section-gap steps
+  REFLEX 77 :1 [1440px] 6 thin sections: "Two colors of light, two dep" (69% wide, no mass); "What people come in for" (47% wide, no m… | fix: Widen the body to ten of twelve columns and give it mass: a visual 300px tall or more, a set of three across, rows, or a statement (layout.md § 4 and § 5)
+  REFLEX 78 :1 [1440px] section heads render at 24px under a 32px hero head | fix: h2 at --text-section (about 52px at 1440), item titles at --text-title (layout.md § 2)
+  WARN 58 :1 945 visible words on the page (450 at most) | fix: Cut copy: one idea per screen, sections become objects
+  WARN 58 :2 hero paragraph runs 31 words | fix: One sentence, twelve words or fewer
+  WARN 59 :1 [1440px] 10 sections | fix: Six to nine sections a page, hero and footer included; merge or cut
+  WARN F1 :2 straight quote in prose x10 (first: You shouldn't have to driv) | fix: Use typographic quotes: “ ” ’
+  WARN render :1 the shots show a fallback: fonts or stylesheets did not load (Base.7w3vcxUE.css) | fix: Recapture when the host answers or the path is right; never review or sign off a fallback face
+http://localhost:4321/
+  FAIL 26a :1 [1440px] focus ring 1.81:1 against what is behind it on a.group "Body contouringFew" | fix: A ring at 3:1 or better against the surface it is drawn over: --color-focus, or a ring colour per band
+  FAIL 26a :1 [1440px] focus ring 1.81:1 against what is behind it on a.group "Weight-loss suppor"
+  FAIL 26a :1 [1440px] focus ring 1.81:1 against what is behind it on a.group "CelluliteSmoother-"
+  FAIL 49a :1 [320px] control "Book free assessment" wraps to 2 lines (a.btn.btn-red)
+  FAIL 49a :1 [1024px] control "How it works" wraps to 2 lines (a.rounded-full.px-3.5)
+  FAIL 49a :1 [1024px] control "The science" wraps to 2 lines (a.rounded-full.px-3.5)
+  FAIL 49a :1 [1024px] control "Plans & prices" wraps to 2 lines (a.rounded-full.px-3.5)
+  FAIL 49a :1 [1024px] control "Book a free assessment" wraps to 2 lines (a.btn.btn-red)
+  FAIL 58 :1 [1440px] 264 words on one screen (from y=5350)
+  FAIL 58 :1 [1440px] hero carries 3 text blocks before its actions
+  REFLEX 44c :1 [1440px] hero runs past the 1440x900 fold (hero ends at 994px)
+  REFLEX 44c :1 [1440px] hero visual centre is 189px from the text block centre | fix: Align the visual beside the text
+  REFLEX 44c :1 [1440px] hero visual sits 173px from the text and 265px from the viewport edge | fix: Bring the visual to within 48 to 120px of the text; never pin it to the corner
+  REFLEX 49b :1 [320px] link "1106 W American BlvdMuleshoe, TX" wraps to 2 lines (a.hover:text-white)
+  REFLEX 77 :1 [1440px] 1 thin section: "Common questions" (71% wide)
+  REFLEX 81 :1 [1440px] 2 empty pictures: div.sun 560x560, a gradient with nothing in it; div.sun 520x520, a gradient with nothing in … | fix: Put the picture in: the user's image, a library photograph (theme.mjs photos) or the product built at full fidelity; the wash is only a loading colour (imagery.md § 3)
+  WARN 40 :1 [1280px] contrast drops to 1.01:1 over the gradient behind p.text-[15px].font-semibold "Now open in Muleshoe · M" | fix: Check the text where the gradient is darkest or lightest; give the label its own ground
+  WARN 40 :1 [1280px] contrast drops to 1.14:1 over the gradient behind h1.mt-4.font-display "Lose inches with red lig"
+  WARN 40 :1 [1280px] contrast drops to 1.21:1 over the gradient behind p.mt-6.max-w-xl "The FDA-cleared invisa-R"
+  WARN 40 :1 [1280px] contrast drops to 1.00:1 over the gradient behind a.btn.btn-ghost "See how it works"
+  WARN 40 :1 [1280px] contrast drops to 1.14:1 over the gradient behind h2.font-display.text-[clamp(2.2rem,5vw,3.8rem)] "Your first …
+  WARN 40 :1 [1280px] contrast drops to 1.21:1 over the gradient behind p.mx-auto.mt-5 "30 to 45 minutes: your g"
+  WARN 40 :1 [1280px] contrast drops to 1.21:1 over the gradient behind p.mt-5.max-w-sm "invisa-RED™ red light la"
+  WARN 59 :1 [1440px] 10 sections
+  WARN F19 :1 [1440px] 5 font weights in running use (400, 500, 600, 700, 800) | fix: Three weights at most, display and body together, picked as extremes
+http://localhost:4321/treatments/body-contouring/
+  FAIL 26a :1 [1440px] focus ring 1.81:1 against what is behind it on a.block "Weight-loss suppor"
+  FAIL 26a :1 [1440px] focus ring 1.81:1 against what is behind it on a.block "Cellulite"
+  FAIL 26a :1 [1440px] focus ring 1.81:1 against what is behind it on a.block "Skin & collagen"
+  FAIL 26a :1 [1440px] focus ring 1.81:1 against what is behind it on a.block "Aesthetic sessions"
+  FAIL 49a :1 [320px] control "Book free assessment" wraps to 2 lines (a.btn.btn-red)
+  FAIL 49a :1 [768px] control "Book a free assessment" wraps to 2 lines (a.btn.btn-red)
+  FAIL 49a :1 [1024px] control "How it works" wraps to 2 lines (a.rounded-full.px-3.5)
+  FAIL 49a :1 [1024px] control "The science" wraps to 2 lines (a.rounded-full.px-3.5)
+  FAIL 49a :1 [1024px] control "Plans & prices" wraps to 2 lines (a.rounded-full.px-3.5)
+  FAIL 58 :1 [1440px] 266 words on one screen (from y=650)
+  REFLEX 44c :1 [1440px] hero ends at 454px of a 900px screen | fix: Fill the first screen with the visual or the headline, not with copy
+  REFLEX 44c :1 [1440px] hero visual centre is 80px from the text block centre
+  REFLEX 49b :1 [320px] link "1106 W American BlvdMuleshoe, TX" wraps to 2 lines (a.hover:text-white)
+  REFLEX 78 :1 [1440px] section heads render at 35px under a 67px hero head
+  WARN 40 :1 [1280px] contrast drops to 1.01:1 over the gradient behind a.text-[15px].font-semibold "← All treatments"
+  WARN 40 :1 [1280px] contrast drops to 1.14:1 over the gradient behind h1.mt-3.max-w-4xl "Body contouring"
+  WARN 40 :1 [1280px] contrast drops to 1.21:1 over the gradient behind p.mt-5.max-w-2xl "This is what the invisa-"
+  WARN 40 :1 [1280px] contrast drops to 1.21:1 over the gradient behind p.mt-5.max-w-sm "invisa-RED™ red light la"
+  WARN 40 :1 [1280px] contrast drops to 1.14:1 over the gradient behind h2.font-display.text-lg "Visit"
+  WARN 40 :1 [1280px] contrast drops to 1.21:1 over the gradient behind a.hover:text-white "1106 W American Blvd Mul"
+  WARN 40 :1 [1280px] contrast drops to 1.21:1 over the gradient behind p.mt-3.text-[#f0d4dc] "Monday–Thursday, 8 AM–5 "
+  WARN 77 :1 [1440px] 4 sections, hero and footer included | fix: A landing strip, not a page: six to nine sections, five on a thin prompt (layout.md § 3)
+  WARN F19 :1 [1440px] 5 font weights in running use (400, 500, 600, 700, 800)
+http://localhost:4321/plans/
+  FAIL 49a :1 [320px] control "Book free assessment" wraps to 2 lines (a.btn.btn-red)
+  FAIL 49a :1 [768px] control "Book a free assessment" wraps to 2 lines (a.btn.btn-red)
+  FAIL 49a :1 [1024px] control "How it works" wraps to 2 lines (a.rounded-full.px-3.5)
+  FAIL 49a :1 [1024px] control "The science" wraps to 2 lines (a.rounded-full.px-3.5)
+  FAIL 49a :1 [1024px] control "Plans & prices" wraps to 2 lines (a.rounded-full.px-3.5)
+  FAIL 58 :1 [1440px] 167 words on one screen (from y=1100)
+  REFLEX 44c :1 [1440px] hero ends at 400px of a 900px screen
+  REFLEX 49b :1 [320px] link "1106 W American BlvdMuleshoe, TX" wraps to 2 lines (a.hover:text-white)
+  REFLEX 77 :1 [1440px] 1 thin section: "Paying over time" (61% wide)
+  REFLEX 78 :1 [1440px] section heads render at 35px under a 67px hero head
+  WARN 40 :1 [1280px] contrast drops to 1.14:1 over the gradient behind h1.mt-3.max-w-4xl "Plans and prices"
+  WARN 40 :1 [1280px] contrast drops to 1.21:1 over the gradient behind p.mt-5.max-w-2xl "Your first visit is free"
+  WARN 40 :1 [1280px] contrast drops to 1.21:1 over the gradient behind p.mt-5.max-w-sm "invisa-RED™ red light la"
+  WARN 40 :1 [1280px] contrast drops to 1.14:1 over the gradient behind h2.font-display.text-lg "Visit"
+  WARN 40 :1 [1280px] contrast drops to 1.21:1 over the gradient behind a.hover:text-white "1106 W American Blvd Mul"
+  WARN 40 :1 [1280px] contrast drops to 1.21:1 over the gradient behind p.mt-3.text-[#f0d4dc] "Monday–Thursday, 8 AM–5 "
+  WARN 40 :1 [1280px] contrast drops to 1.00:1 over the gradient behind a.text-white.underline "(806) 272-4000"
+  WARN F19 :1 [1440px] 5 font weights in running use (400, 500, 600, 700, 800)
+sloplint: 62 FAIL, 33 REFLEX, 31 WARN across 1 file(s) and 3 URL(s).

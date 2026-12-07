@@ -49,7 +49,7 @@ const ogImage = new URL(image, Astro.site ?? site.url).href;
     <slot />
     {chrome && <Footer />}
     {chrome && Astro.url.pathname !== '/book' && (
-      <div class="fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-white/10 bg-night/95 p-3 backdrop-blur lg:hidden">
+      <div class="phone-bar fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-white/10 bg-night/95 p-3 backdrop-blur lg:hidden" data-phone-bar>
         <a href={site.phoneHref} class="btn btn-ghost flex-1 text-white">Call</a>
         <a href="/book" class="btn btn-red flex-[2]">Book free assessment</a>
       </div>
@@ -60,6 +60,13 @@ const ogImage = new URL(image, Astro.site ?? site.url).href;
         { threshold: 0.12 }
       );
       document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+      // On pages with a hero that already shows the actions, the phone bar waits until the hero has scrolled away.
+      const hero = document.querySelector('[data-hero]');
+      const bar = document.querySelector('[data-phone-bar]');
+      if (hero && bar) {
+        bar.classList.add('away');
+        new IntersectionObserver(([e]) => bar.classList.toggle('away', e.isIntersecting)).observe(hero);
+      }
     </script>
   </body>
 </html>

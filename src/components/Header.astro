@@ -14,19 +14,19 @@ const path = Astro.url.pathname;
 <header class={overlay ? 'absolute inset-x-0 top-0 z-30' : 'relative z-30 bg-night'}>
   <div class="mx-auto flex max-w-[1240px] items-center justify-between gap-4 px-4 py-4 sm:px-8">
     <Logo />
-    <nav class="hidden items-center gap-1 text-[15px] font-medium text-[#f3d6de] lg:flex" aria-label="Main">
+    <nav class="hidden items-center gap-0.5 text-[15px] font-medium text-on-dark-2 xl:flex" aria-label="Main">
       {links.map(([href, label]) => (
-        <a href={href} class={`rounded-full px-3.5 py-2 hover:bg-white/10 hover:text-white ${path.startsWith(href) ? 'bg-white/10 text-white' : ''}`}>{label}</a>
+        <a href={href} class={`whitespace-nowrap rounded-full px-3.5 py-2 transition-colors hover:bg-white/10 hover:text-white ${path.startsWith(href) ? 'bg-white/10 text-white' : ''}`}>{label}</a>
       ))}
     </nav>
     <div class="flex items-center gap-2">
       <a href="/book" class="btn btn-red hidden md:inline-flex">Book a free assessment</a>
-      <details class="relative lg:hidden">
+      <details class="relative xl:hidden">
         <summary class="grid h-12 w-12 cursor-pointer list-none place-items-center rounded-full text-white hover:bg-white/10" aria-label="Menu">
           <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </summary>
         <nav class="absolute right-0 top-14 w-64 rounded-2xl bg-night p-2 shadow-2xl ring-1 ring-white/10" aria-label="Mobile">
-          {links.map(([href, label]) => <a href={href} class="block rounded-xl px-4 py-3 text-[#fbecef] hover:bg-white/10">{label}</a>)}
+          {links.map(([href, label]) => <a href={href} class="block rounded-xl px-4 py-3 text-on-dark hover:bg-white/10">{label}</a>)}
           <a href="/book" class="btn btn-red mt-2 w-full">Book a free assessment</a>
         </nav>
       </details>
