@@ -1,0 +1,48 @@
+---
+// Ad tracking and source capture. Every tag is off until its ID is set in Vercel
+// (PUBLIC_META_PIXEL_ID, PUBLIC_GOOGLE_TAG_ID, PUBLIC_GOOGLE_ADS_BOOK, PUBLIC_GOOGLE_ADS_PURCHASE).
+// We only ever send the event name and value: no names, phone numbers, goals or health details.
+const pixel = import.meta.env.PUBLIC_META_PIXEL_ID ?? '';
+const gtagId = import.meta.env.PUBLIC_GOOGLE_TAG_ID ?? '';
+const adsBook = import.meta.env.PUBLIC_GOOGLE_ADS_BOOK ?? '';       // AW-123/abcDEF
+const adsPurchase = import.meta.env.PUBLIC_GOOGLE_ADS_PURCHASE ?? '';
+---
+{gtagId && <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${gtagId}`}></script>}
+<script is:inline define:vars={{ pixel, gtagId, adsBook, adsPurchase }}>
+  (function () {
+    // Remember where this visitor came from (latest ad click wins; plain visits don't overwrite it).
+    var KEY = 'mbs_touch', p = new URLSearchParams(location.search), t = {};
+    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'gclid', 'fbclid'].forEach(function (k) { var v = p.get(k); if (v) t[k] = v.slice(0, 200); });
+    var ref = document.referrer && document.referrer.indexOf(location.host) < 0 ? document.referrer.slice(0, 200) : '';
+    try {
+      var old = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (old && Date.now() - old.at > 90 * 864e5) old = null;
+      if (Object.keys(t).length || !old) {
+        t.landing = location.pathname; if (ref) t.referrer = ref; t.at = Date.now();
+        localStorage.setItem(KEY, JSON.stringify(t));
+      }
+    } catch (e) {}
+    window.mbsTouch = function () { try { var x = JSON.parse(localStorage.getItem(KEY) || '{}'); delete x.at; return x; } catch (e) { return {}; } };
+
+    if (pixel) {
+      !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+      fbq('init', pixel); fbq('track', 'PageView');
+    }
+    if (gtagId) {
+      window.dataLayer = window.dataLayer || []; window.gtag = function () { dataLayer.push(arguments); };
+      gtag('js', new Date()); gtag('config', gtagId);
+      if (adsBook) gtag('config', adsBook.split('/')[0]);
+    }
+    window.mbsTrack = function (name, d) {
+      d = d || {};
+      try { window.va && window.va('event', { name: name }); } catch (e) {}
+      if (name === 'book') {
+        if (window.fbq) fbq('track', 'Schedule');
+        if (window.gtag) { gtag('event', 'generate_lead', { value: d.value || 0, currency: 'USD' }); if (adsBook) gtag('event', 'conversion', { send_to: adsBook, value: d.value || 0, currency: 'USD' }); }
+      } else if (name === 'purchase') {
+        if (window.fbq) fbq('track', 'Purchase', { value: d.value, currency: 'USD' }, { eventID: d.transaction_id });
+        if (window.gtag) { gtag('event', 'purchase', { value: d.value, currency: 'USD', transaction_id: d.transaction_id }); if (adsPurchase) gtag('event', 'conversion', { send_to: adsPurchase, value: d.value, currency: 'USD', transaction_id: d.transaction_id }); }
+      }
+    };
+  })();
+</script>

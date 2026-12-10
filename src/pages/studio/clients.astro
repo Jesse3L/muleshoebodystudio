@@ -1,43 +1,103 @@
 ---
 import StudioShell from '../../components/StudioShell.astro';
 import { q } from '../../lib/db';
-import { fmtDay, fmtTime } from '../../lib/time';
-import { prettyPhone } from '../../lib/validate';
+import { STAGE_LABEL, STAGE_SQL, USES_SESSION, type Stage } from '../../lib/plans';
+import { sourceLabel, upsertClient } from '../../lib/clients';
+import { fmtDay, fmtTime, studioDate } from '../../lib/time';
+import { cleanText, isEmail, normalizePhone, prettyPhone } from '../../lib/validate';
 
 export const prerender = false;
+const staff = Astro.locals.staff!;
+let error = '';
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const name = cleanText(f.get('name'), 80), phone = normalizePhone(f.get('phone')), email = cleanText(f.get('email'), 200).toLowerCase();
+  if (name.length < 2 || !phone) error = 'Name and a 10-digit mobile number are required.';
+  else if (email && !isEmail(email)) error = 'That email doesn\'t look right.';
+  else {
+    const existing = (await q<any>('select id from clients where phone = $1', [phone]))[0];
+    const c = existing ?? await upsertClient({ name, phone, email: email || null, smsConsent: f.get('sms') === 'on', source: 'studio', touch: { utm_source: cleanText(f.get('source'), 60) || 'walk-in' } });
+    await q(`insert into audit_log (staff_id, action, detail) values ($1,'client_add',$2)`, [staff.id, { client: c.id }]);
+    return Astro.redirect(`/studio/clients/${c.id}`, 303);
+  }
+}
+
 const term = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 60);
+const view = Astro.url.searchParams.get('view') ?? 'all';
 const digits = term.replace(/\D/g, '');
+const today = studioDate(new Date());
+const filters: Record<string, string> = {
+  all: 'true',
+  follow: `c.follow_up_on <= '${today}'::date and c.closed_at is null`,
+  assessed: `stage = 'assessed'`,
+  plan: `stage in ('plan','member')`,
+  lead: `stage = 'lead'`,
+  past: `stage = 'past'`,
+};
+const where = filters[view] ?? 'true';
 const rows = await q<any>(
-  `select c.*,
-     (select count(*)::int from appointments a where a.client_id = c.id and a.status = 'completed') done,
-     (select min(starts_at) from appointments a where a.client_id = c.id and a.status = 'booked' and a.starts_at > now()) next_at
-   from clients c
-   where $1 = '' or c.name ilike '%' || $1 || '%' or ($2 <> '' and c.phone like '%' || $2 || '%') or c.email ilike '%' || $1 || '%'
-   order by c.created_at desc limit 100`, [term, digits],
+  `select * from (
+     select c.*, ${STAGE_SQL} stage,
+       (select count(*)::int from appointments a where a.client_id = c.id and a.status = 'completed') done,
+       (select min(starts_at) from appointments a where a.client_id = c.id and a.status = 'booked' and a.starts_at > now()) next_at,
+       (select max(starts_at) from appointments a where a.client_id = c.id and a.status = 'completed') last_at,
+       (select sum(p.sessions_total - (select count(*) from appointments x where x.client_plan_id = p.id and x.status in ${USES_SESSION}))::int
+          from client_plans p where p.client_id = c.id and p.kind = 'package' and p.status = 'active') sessions_left,
+       to_char(c.follow_up_on, 'YYYY-MM-DD') follow_s
+     from clients c
+     where $1 = '' or c.name ilike '%' || $1 || '%' or ($2 <> '' and c.phone like '%' || $2 || '%') or c.email ilike '%' || $1 || '%'
+   ) c where ${where}
+   order by (c.follow_up_on is not null and c.follow_up_on <= current_date) desc, c.created_at desc limit 200`, [term, digits],
 );
+const counts = (await q<any>(`select ${STAGE_SQL} stage, count(*)::int n from clients c group by 1`)).reduce((m: any, r: any) => ({ ...m, [r.stage]: r.n }), {});
+const followDue = (await q<any>(`select count(*)::int n from clients where follow_up_on <= $1::date and closed_at is null`, [today]))[0].n;
+const tabs: [string, string, number | undefined][] = [
+  ['all', 'Everyone', undefined], ['follow', 'Follow up today', followDue], ['lead', 'New leads', counts.lead],
+  ['assessed', 'Assessed, no plan', counts.assessed], ['plan', 'On a plan / members', (counts.plan ?? 0) + (counts.member ?? 0)], ['past', 'Past clients', counts.past],
+];
+const tone: Record<Stage, string> = { lead: 'bg-[#e2f0fa]', assessed: 'bg-[#fdf0e6]', plan: 'bg-[#e8f5ee]', member: 'bg-[#e8f5ee]', past: 'bg-blush', closed: 'bg-[#f3eef0]' };
 ---
 <StudioShell title="Clients">
   <div class="flex flex-wrap items-end justify-between gap-4">
     <h1 class="font-display text-3xl font-extrabold wide">Clients</h1>
-    <form method="get" class="flex gap-2"><input class="field w-64" name="q" value={term} placeholder="Name, phone or email" aria-label="Search clients" /><button class="btn btn-red">Search</button></form>
+    <form method="get" class="flex gap-2"><input type="hidden" name="view" value={view} /><input class="field w-64" name="q" value={term} placeholder="Name, phone or email" aria-label="Search clients" /><button class="btn btn-red">Search</button></form>
   </div>
-  <div class="mt-6 overflow-x-auto rounded-3xl bg-white p-2">
+  <nav class="mt-4 flex flex-wrap gap-2" aria-label="Client lists">
+    {tabs.map(([k, label, n]) => <a href={`/studio/clients?view=${k}`} class={`rounded-full border px-4 py-2 text-[15px] ${view === k ? 'border-ink bg-ink text-white' : 'border-line bg-white'}`}>{label}{n !== undefined && <span class="ml-1.5 opacity-70">{n}</span>}</a>)}
+  </nav>
+  {error && <p class="mt-4 rounded-2xl bg-[#fde8ea] p-3 text-red-deep" role="alert">{error}</p>}
+  <div class="mt-4 overflow-x-auto rounded-3xl bg-white p-2">
     <table class="w-full text-left text-[15px]">
-      <thead class="text-mute"><tr><th class="p-3 font-medium">Name</th><th class="p-3 font-medium">Mobile</th><th class="p-3 font-medium">Email</th><th class="p-3 text-right font-medium">Visits done</th><th class="p-3 font-medium">Next visit</th><th class="p-3 font-medium">Texts</th></tr></thead>
+      <thead class="text-mute"><tr><th class="p-3 font-medium">Name</th><th class="p-3 font-medium">Stage</th><th class="p-3 font-medium">Mobile</th><th class="p-3 text-right font-medium">Visits</th><th class="p-3 text-right font-medium">Sessions left</th><th class="p-3 font-medium">Next visit</th><th class="p-3 font-medium">Follow up</th><th class="p-3 font-medium">Source</th></tr></thead>
       <tbody class="divide-y divide-line">
         {rows.map((c) => (
-          <tr>
-            <td class="p-3 font-semibold">{c.name}</td>
+          <tr class="hover:bg-blush/50">
+            <td class="p-3 font-semibold"><a class="hover:underline" href={`/studio/clients/${c.id}`}>{c.name}</a></td>
+            <td class="p-3"><span class={`rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${tone[c.stage as Stage]}`}>{STAGE_LABEL[c.stage as Stage]}</span></td>
             <td class="p-3 whitespace-nowrap"><a class="underline" href={`tel:${c.phone}`}>{prettyPhone(c.phone)}</a></td>
-            <td class="p-3">{c.email ?? '—'}</td>
             <td class="p-3 text-right tabular-nums">{c.done}</td>
-            <td class="p-3 whitespace-nowrap">{c.next_at ? `${fmtDay(new Date(c.next_at))}, ${fmtTime(new Date(c.next_at))}` : '—'}</td>
-            <td class="p-3">{c.sms_opted_out_at ? 'Opted out' : c.sms_consent_at ? 'Yes' : 'No'}</td>
+            <td class="p-3 text-right tabular-nums">{c.sessions_left ?? '—'}</td>
+            <td class="p-3 whitespace-nowrap">{c.next_at ? `${fmtDay(new Date(c.next_at))}, ${fmtTime(new Date(c.next_at))}` : c.last_at ? <span class="text-mute">last {fmtDay(new Date(c.last_at))}</span> : '—'}</td>
+            <td class={`p-3 whitespace-nowrap ${c.follow_s && c.follow_s <= today ? 'font-semibold text-red-deep' : ''}`}>{c.follow_s ? fmtDay(new Date(c.follow_s + 'T12:00:00Z')) : '—'}</td>
+            <td class="p-3 text-mute">{sourceLabel(c.first_touch)}</td>
           </tr>
         ))}
       </tbody>
     </table>
-    {rows.length === 0 && <p class="p-4 text-mute">No clients found.</p>}
+    {rows.length === 0 && <p class="p-4 text-mute">No clients here yet.</p>}
   </div>
-  <p class="mt-3 text-[15px] text-mute">Plans, measurements and payment history arrive in the next phases.</p>
+
+  <details class="mt-6 rounded-3xl bg-white p-5">
+    <summary class="cursor-pointer font-display text-xl font-extrabold">Add a client (walk-in or phone call)</summary>
+    <form method="post" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <label class="block text-[15px] font-medium">Name<input class="field mt-1" name="name" required /></label>
+      <label class="block text-[15px] font-medium">Mobile<input class="field mt-1" name="phone" type="tel" required /></label>
+      <label class="block text-[15px] font-medium">Email<input class="field mt-1" name="email" type="email" /></label>
+      <label class="block text-[15px] font-medium">How did they hear about us?
+        <select class="field mt-1" name="source"><option value="walk-in">Walk-in</option><option value="phone">Phone call</option><option value="referral">Friend or family</option><option value="facebook">Facebook / Instagram</option><option value="google">Google</option><option value="chiropractic">Leal Family Chiropractic</option><option value="other">Other</option></select>
+      </label>
+      <label class="flex items-start gap-2 text-[15px] sm:col-span-2"><input type="checkbox" name="sms" class="mt-1 h-5 w-5 accent-[#e0262f]" /> Agreed to appointment texts</label>
+      <button class="btn btn-red lg:col-start-4">Add client</button>
+    </form>
+  </details>
 </StudioShell>

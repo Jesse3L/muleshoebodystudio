@@ -1,0 +1,300 @@
+---
+import StudioShell from '../../../components/StudioShell.astro';
+import { q } from '../../../lib/db';
+import { clientPlans, getOffer, listOffers, refundNote, STAGE_LABEL, STAGE_SQL, type Stage } from '../../../lib/plans';
+import { cancelMembership, checkoutUrl, createPendingPlan, PayError, recordManualPayment, stripeConfigured } from '../../../lib/stripe';
+import { payUrl, sendPayLink, smsConfigured, emailConfigured } from '../../../lib/notify';
+import { MARKETING_CONSENT_TEXT, SMS_CONSENT_TEXT } from '../../../lib/booking';
+import { sourceLabel } from '../../../lib/clients';
+import { fmtDay, fmtTime, isDate, studioDate } from '../../../lib/time';
+import { cleanText, isEmail, money, normalizePhone, prettyPhone } from '../../../lib/validate';
+
+export const prerender = false;
+const staff = Astro.locals.staff!;
+const manager = staff.role !== 'staff';
+const id = Astro.params.id ?? '';
+if (!/^[0-9a-f-]{36}$/.test(id)) return Astro.redirect('/studio/clients');
+let flash = '', error = '';
+
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const action = String(f.get('action'));
+  const audit = (what: string, detail: object = {}) => q(`insert into audit_log (staff_id, action, detail) values ($1,$2,$3)`, [staff.id, what, { client: id, ...detail }]);
+  try {
+    if (action === 'contact') {
+      const name = cleanText(f.get('name'), 80), phone = normalizePhone(f.get('phone')), email = cleanText(f.get('email'), 200).toLowerCase();
+      const follow = String(f.get('follow_up_on') ?? '');
+      if (name.length < 2 || !phone) throw new PayError('Name and a 10-digit mobile number are required.');
+      if (email && !isEmail(email)) throw new PayError('That email doesn\'t look right.');
+      if (follow && !isDate(follow)) throw new PayError('Pick a valid follow-up date.');
+      const dupe = (await q('select 1 from clients where phone = $1 and id <> $2', [phone, id])).length;
+      if (dupe) throw new PayError('Another client already has that mobile number.');
+      await q(`update clients set name = $2, phone = $3, email = nullif($4,''), follow_up_on = nullif($5,'')::date,
+          closed_at = case when $6 then coalesce(closed_at, now()) else null end,
+          sms_consent_at = case when $7 then coalesce(sms_consent_at, now()) else null end,
+          sms_consent_text = case when $7 then coalesce(sms_consent_text, $9) else null end,
+          marketing_consent_at = case when $8 then coalesce(marketing_consent_at, now()) else null end,
+          marketing_consent_text = case when $8 then coalesce(marketing_consent_text, $10) else null end,
+          email_opted_out_at = case when $11 then null else email_opted_out_at end
+        where id = $1`,
+        [id, name, phone, email, follow, f.get('closed') === 'on', f.get('sms') === 'on', f.get('mkt') === 'on', SMS_CONSENT_TEXT + ' (recorded by staff)', MARKETING_CONSENT_TEXT + ' (recorded by staff)', f.get('email_ok') === 'on']);
+      await audit('client_update');
+      flash = 'Saved.';
+    } else if (action === 'note') {
+      const body = cleanText(f.get('body'), 2000);
+      if (body) { await q('insert into client_notes (client_id, staff_id, body) values ($1,$2,$3)', [id, staff.id, body]); flash = 'Note added.'; }
+    } else if (action === 'sell') {
+      const offer = await getOffer(String(f.get('offer')));
+      if (!offer) throw new PayError('Pick a plan.');
+      const how = String(f.get('how'));
+      let amount = offer.price_cents;
+      const custom = String(f.get('amount') ?? '').trim();
+      if (custom && manager) {
+        const n = Math.round(Number(custom.replace(/[$,]/g, '')) * 100);
+        if (!Number.isFinite(n) || n < 100) throw new PayError('Enter a valid price.');
+        amount = n;
+      }
+      if (offer.kind === 'subscription' && how === 'paid_other') throw new PayError('Memberships bill monthly through Stripe. Send a link or open checkout here.');
+      if ((how === 'link' || how === 'here') && !stripeConfigured()) throw new PayError('Stripe is not connected yet. Record the payment another way for now.');
+      const plan = await createPendingPlan({ clientId: id, offer, source: 'studio', staffId: staff.id, amountCents: amount, note: cleanText(f.get('note'), 300) });
+      await audit('sell', { plan: plan.id, offer: offer.id, amount });
+      if (how === 'here') return Astro.redirect(await checkoutUrl(plan.pay_token), 303);
+      if (how === 'paid_other') {
+        await recordManualPayment(plan.id, String(f.get('method') || 'cash'), staff.id, cleanText(f.get('note'), 300));
+        flash = `${offer.name} recorded as paid. Sessions are ready to book.`;
+      } else {
+        const c = (await q<any>('select * from clients where id = $1', [id]))[0];
+        const r = await sendPayLink({ clientId: id, clientName: c.name, phone: c.phone, email: c.email, planName: offer.name, amountCents: amount, kind: offer.kind, payToken: plan.pay_token },
+          { sms: !!c.sms_consent_at && !c.sms_opted_out_at && smsConfigured(), email: !!c.email && emailConfigured() });
+        flash = r.sent ? `Payment link sent${r.sent < r.tried ? ' (one channel failed)' : ''}. You can also copy it below.` : 'Plan created. We could not send the link automatically: copy it below and send it yourself.';
+      }
+    } else if (action === 'collect') {
+      const appt = (await q<any>(`select a.*, s.name service_name, s.price_cents from appointments a join services s on s.id = a.service_id
+        where a.id = $1 and a.client_id = $2 and a.pay_type = 'single' and a.client_plan_id is null and a.status <> 'cancelled'`, [String(f.get('appt')), id]))[0];
+      if (!appt) throw new PayError('That visit is already paid or doesn\'t need payment.');
+      const how = String(f.get('how'));
+      let plan = (await q<any>(`select * from client_plans where for_appointment = $1 and status = 'pending'`, [appt.id]))[0];
+      if (!plan) {
+        const offer = await getOffer('single');
+        if (!offer) throw new PayError('The single-session price is turned off in Setup.');
+        plan = await createPendingPlan({ clientId: id, offer: { ...offer, name: appt.service_name }, source: 'studio', staffId: staff.id, amountCents: appt.price_cents, appointmentId: appt.id });
+      }
+      if (how === 'here') {
+        if (!stripeConfigured()) throw new PayError('Stripe is not connected yet. Mark it paid instead.');
+        return Astro.redirect(await checkoutUrl(plan.pay_token), 303);
+      }
+      await recordManualPayment(plan.id, String(f.get('method') || 'cash'), staff.id, '');
+      await q(`update appointments set client_plan_id = $1 where id = $2`, [plan.id, appt.id]);
+      flash = 'Visit marked paid.';
+    } else if (action === 'resend') {
+      const plan = (await q<any>(`select p.*, c.name client_name, c.phone, c.email, c.sms_consent_at, c.sms_opted_out_at from client_plans p join clients c on c.id = p.client_id where p.id = $1 and p.client_id = $2 and p.status = 'pending'`, [String(f.get('plan')), id]))[0];
+      if (!plan) throw new PayError('That plan is not waiting for payment.');
+      const r = await sendPayLink({ clientId: id, clientName: plan.client_name, phone: plan.phone, email: plan.email, planName: plan.name, amountCents: plan.amount_cents, kind: plan.kind, payToken: plan.pay_token },
+        { sms: !!plan.sms_consent_at && !plan.sms_opted_out_at && smsConfigured(), email: !!plan.email && emailConfigured() });
+      flash = r.sent ? 'Payment link sent again.' : 'Could not send automatically. Copy the link and send it yourself.';
+    } else if (action === 'mark_paid' && manager) {
+      await recordManualPayment(String(f.get('plan')), String(f.get('method') || 'cash'), staff.id, cleanText(f.get('note'), 300));
+      flash = 'Recorded as paid.';
+    } else if (action === 'void') {
+      const n = (await q(`update client_plans set status = 'void' where id = $1 and client_id = $2 and status = 'pending' returning id`, [String(f.get('plan')), id])).length;
+      await audit('void_plan', { plan: String(f.get('plan')) });
+      flash = n ? 'Removed the unpaid plan.' : 'Only unpaid plans can be removed.';
+    } else if (action === 'end_membership' && manager) {
+      await cancelMembership(String(f.get('plan')), staff.id);
+      flash = 'Membership will end at the close of the month that is already paid for.';
+    }
+  } catch (e: any) {
+    error = e instanceof PayError ? e.message : 'Something went wrong. Nothing was changed.';
+    if (!(e instanceof PayError)) console.error(e);
+  }
+}
+
+const c = (await q<any>(`select c.*, to_char(c.follow_up_on, 'YYYY-MM-DD') follow_up_on, ${STAGE_SQL} stage from clients c where c.id = $1`, [id]))[0];
+if (!c) return Astro.redirect('/studio/clients');
+const plans = await clientPlans(id);
+const offers = await listOffers();
+const visits = await q<any>(
+  `select a.*, s.name service_name, p.name plan_name from appointments a join services s on s.id = a.service_id
+   left join client_plans p on p.id = a.client_plan_id where a.client_id = $1 order by a.starts_at desc limit 60`, [id]);
+const payments = await q<any>(`select x.*, p.name plan_name, s.name staff_name from payments x left join client_plans p on p.id = x.client_plan_id left join staff s on s.id = x.recorded_by where x.client_id = $1 order by x.created_at desc`, [id]);
+const notes = await q<any>(`select n.*, s.name staff_name from client_notes n left join staff s on s.id = n.staff_id where n.client_id = $1 order by n.created_at desc limit 50`, [id]);
+const messages = await q<any>(`select * from message_log where client_id = $1 order by created_at desc limit 25`, [id]);
+const totalPaid = payments.filter((p) => p.status !== 'failed').reduce((s, p) => s + p.amount_cents - p.refunded_cents, 0);
+const statusLabel: Record<string, string> = { booked: 'Booked', checked_in: 'Here', completed: 'Done', no_show: 'Missed', cancelled: 'Cancelled' };
+const planStatus: Record<string, string> = { pending: 'Waiting for payment', processing: 'Payment processing', active: 'Active', completed: 'Used up', past_due: 'Card declined', cancelled: 'Ended', refunded: 'Refunded' };
+const payLabel: Record<string, string> = { free: 'Free', single: 'Pay per visit', plan: 'Plan', maintenance: 'Membership' };
+const stage = c.stage as Stage;
+const today = studioDate(new Date());
+---
+<StudioShell title={c.name}>
+  <a href="/studio/clients" class="text-[15px] text-mute underline">← Clients</a>
+  <div class="mt-2 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="font-display text-3xl font-extrabold wide">{c.name}</h1>
+      <p class="mt-1 text-mute"><span class="chip">{STAGE_LABEL[stage]}</span> · <a class="underline" href={`tel:${c.phone}`}>{prettyPhone(c.phone)}</a>{c.email && <> · <a class="underline" href={`mailto:${c.email}`}>{c.email}</a></>} · Came from: {sourceLabel(c.first_touch)} · Client since {fmtDay(new Date(c.created_at))}</p>
+    </div>
+    <div class="flex gap-2"><a class="btn btn-red" href={`/studio?d=${today}&client=${c.id}#new`}>Book a visit</a></div>
+  </div>
+  {flash && <p class="mt-4 rounded-2xl bg-[#e8f5ee] p-3 text-[#174d31]" role="status">{flash}</p>}
+  {error && <p class="mt-4 rounded-2xl bg-[#fde8ea] p-3 text-red-deep" role="alert">{error}</p>}
+  {c.follow_up_on && <p class={`mt-4 rounded-2xl p-3 ${c.follow_up_on <= today ? 'bg-[#fdf0e6]' : 'bg-white'}`}>Follow up {c.follow_up_on <= today ? 'due' : 'on'} {fmtDay(new Date(c.follow_up_on + 'T12:00:00Z'))}</p>}
+
+  <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+    <div class="space-y-6">
+      <section class="rounded-3xl bg-white p-5">
+        <div class="flex items-baseline justify-between"><h2 class="font-display text-xl font-extrabold">Plans and memberships</h2><span class="text-mute">Paid to date: {money(totalPaid)}</span></div>
+        {plans.length === 0 && <p class="mt-3 text-mute">No plans yet.</p>}
+        <ul class="mt-3 space-y-3">
+          {plans.map((p) => (
+            <li class="rounded-2xl border border-line p-4">
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <p class="font-semibold">{p.name} · {money(p.amount_cents)}{p.kind === 'subscription' ? '/mo' : ''}</p>
+                <span class={`chip ${p.status === 'active' ? 'chip-ok' : p.status === 'pending' || p.status === 'past_due' ? 'chip-warn' : ''}`}>{planStatus[p.status] ?? p.status}</span>
+              </div>
+              {p.kind === 'package' && (
+                <>
+                  <div class="dots mt-3" aria-label={`${p.done} done, ${p.booked} booked, ${p.left} left of ${p.sessions_total}`}>
+                    {Array.from({ length: p.sessions_total ?? 0 }, (_, i) => <span class={i < p.done ? 'd-done' : i < p.done + p.booked ? 'd-booked' : ''}></span>)}
+                  </div>
+                  <p class="mt-2 text-[15px]"><b>{p.left}</b> left to book · {p.done} done · {p.booked} booked</p>
+                  {refundNote(p) && <p class="text-[14px] text-mute">{refundNote(p)}</p>}
+                </>
+              )}
+              {p.kind === 'subscription' && p.status !== 'pending' && <p class="mt-2 text-[15px]">{p.sessions_per_month ? `${p.this_month} of ${p.sessions_per_month} sessions used this month` : `${p.this_month} sessions this month`}{p.current_period_end && ` · renews ${fmtDay(new Date(p.current_period_end))}`}</p>}
+              {p.paid_at && <p class="text-[14px] text-mute">Paid {fmtDay(new Date(p.paid_at))}{p.paid_method ? ` by ${p.paid_method}` : ''}</p>}
+              {p.status === 'pending' && (
+                <div class="mt-3 space-y-2">
+                  <input class="field text-[14px]" readonly value={payUrl(p.pay_token)} onclick="this.select()" aria-label="Payment link" />
+                  <div class="flex flex-wrap gap-2">
+                    <form method="post"><input type="hidden" name="action" value="resend" /><input type="hidden" name="plan" value={p.id} /><button class="sbtn">Send link again</button></form>
+                    {stripeConfigured() && <a class="sbtn inline-flex items-center" href={`/pay/${p.pay_token}`} target="_blank" rel="noopener">Open checkout</a>}
+                    {manager && p.kind !== 'subscription' && (
+                      <form method="post" class="flex gap-2"><input type="hidden" name="action" value="mark_paid" /><input type="hidden" name="plan" value={p.id} />
+                        <select name="method" class="field !min-h-[44px] !w-auto !py-0 text-[14px]" aria-label="Paid by"><option value="cash">Cash</option><option value="check">Check</option><option value="card at desk">Card at desk</option><option value="other">Other</option></select>
+                        <button class="sbtn">Mark paid</button></form>
+                    )}
+                    <form method="post"><input type="hidden" name="action" value="void" /><input type="hidden" name="plan" value={p.id} /><button class="sbtn text-red-deep">Remove</button></form>
+                  </div>
+                </div>
+              )}
+              {manager && p.kind === 'subscription' && ['active', 'past_due'].includes(p.status) && p.stripe_subscription_id && (
+                <form method="post" class="mt-3" onsubmit="return confirm('End this membership at the close of the paid month?')"><input type="hidden" name="action" value="end_membership" /><input type="hidden" name="plan" value={p.id} /><button class="sbtn text-red-deep">End membership</button></form>
+              )}
+            </li>
+          ))}
+        </ul>
+
+        <details class="mt-4 rounded-2xl bg-blush p-4" open={plans.length === 0}>
+          <summary class="cursor-pointer font-semibold">Sell a plan or membership</summary>
+          <form method="post" class="mt-3 grid gap-3 sm:grid-cols-2">
+            <input type="hidden" name="action" value="sell" />
+            <label class="block text-[15px] font-medium sm:col-span-2">Plan
+              <select class="field mt-1" name="offer">{offers.filter((o) => o.kind !== 'single').map((o) => <option value={o.id}>{o.name} · {money(o.price_cents)}{o.kind === 'subscription' ? '/mo' : ''}</option>)}</select>
+            </label>
+            {manager && <label class="block text-[15px] font-medium">Special price <span class="font-normal text-mute">(optional)</span><input class="field mt-1" name="amount" inputmode="decimal" placeholder="Leave blank for the usual price" /></label>}
+            <label class="block text-[15px] font-medium">Note<input class="field mt-1" name="note" maxlength="300" /></label>
+            <fieldset class="sm:col-span-2"><legend class="text-[15px] font-medium">How are they paying?</legend>
+              <div class="mt-1 grid gap-2 sm:grid-cols-3">
+                <label class="opt"><input type="radio" name="how" value="here" checked={stripeConfigured()} disabled={!stripeConfigured()} /> Checkout here, now</label>
+                <label class="opt"><input type="radio" name="how" value="link" disabled={!stripeConfigured()} /> Text/email a pay link</label>
+                <label class="opt"><input type="radio" name="how" value="paid_other" checked={!stripeConfigured()} /> Paid another way</label>
+              </div>
+            </fieldset>
+            <label class="block text-[15px] font-medium">If paid another way
+              <select class="field mt-1" name="method"><option value="cash">Cash</option><option value="check">Check</option><option value="card at desk">Card at desk</option><option value="other">Other</option></select>
+            </label>
+            <button class="btn btn-red self-end">Continue</button>
+            <p class="text-[14px] text-mute sm:col-span-2">"Checkout here" opens Stripe on this screen so the client can pay by card, Affirm or Klarna. Memberships always bill through Stripe.</p>
+          </form>
+        </details>
+      </section>
+
+      <section class="rounded-3xl bg-white p-5">
+        <h2 class="font-display text-xl font-extrabold">Visits</h2>
+        {visits.length === 0 && <p class="mt-3 text-mute">No visits yet.</p>}
+        <ul class="mt-2 divide-y divide-line">
+          {visits.map((a) => (
+            <li class="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
+              <a class="underline" href={`/studio?d=${studioDate(new Date(a.starts_at))}#a-${a.id}`}>{fmtDay(new Date(a.starts_at))}, {fmtTime(new Date(a.starts_at))}</a>
+              <span class="text-[15px]">{a.service_name} · {payLabel[a.pay_type]}{a.pay_type === 'single' && a.client_plan_id ? ' (paid)' : a.pay_type === 'single' && a.status !== 'cancelled' ? ' (unpaid)' : ''}</span>
+              <span class="text-[15px] text-mute">{statusLabel[a.status]}</span>
+              {a.pay_type === 'single' && !a.client_plan_id && a.status !== 'cancelled' && (
+                <form method="post" class="flex w-full flex-wrap gap-2"><input type="hidden" name="action" value="collect" /><input type="hidden" name="appt" value={a.id} />
+                  {stripeConfigured() && <button class="sbtn" name="how" value="here">Take card payment</button>}
+                  <select name="method" class="field !min-h-[44px] !w-auto !py-0 text-[14px]" aria-label="Paid by"><option value="cash">Cash</option><option value="check">Check</option><option value="card at desk">Card at desk</option></select>
+                  <button class="sbtn" name="how" value="other">Mark paid</button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section class="rounded-3xl bg-white p-5">
+        <h2 class="font-display text-xl font-extrabold">Payments</h2>
+        {payments.length === 0 && <p class="mt-3 text-mute">No payments yet.</p>}
+        <ul class="mt-2 divide-y divide-line">
+          {payments.map((x) => (
+            <li class="flex flex-wrap justify-between gap-2 py-2.5 text-[15px]">
+              <span>{fmtDay(new Date(x.created_at))} · {x.plan_name ?? 'Payment'}</span>
+              <span>{money(x.amount_cents)} · {x.method}{x.status !== 'paid' ? ` · ${x.status.replace('_', ' ')} ${x.refunded_cents ? money(x.refunded_cents) : ''}` : ''}{x.staff_name ? ` · recorded by ${x.staff_name}` : ''}</span>
+            </li>
+          ))}
+        </ul>
+        <p class="mt-3 text-[14px] text-mute">Refunds are issued in the Stripe Dashboard and show up here automatically. Policy: none on the first visit, none after the 6th visit on a plan.</p>
+      </section>
+    </div>
+
+    <div class="space-y-6">
+      <section class="rounded-3xl bg-white p-5">
+        <h2 class="font-display text-xl font-extrabold">Notes</h2>
+        <form method="post" class="mt-3 flex flex-col gap-2"><input type="hidden" name="action" value="note" />
+          <textarea class="field min-h-[90px]" name="body" maxlength="2000" placeholder="Call notes, preferences, what they're deciding on… (no medical details)" required></textarea>
+          <button class="btn btn-red self-start">Add note</button></form>
+        <ul class="mt-4 space-y-3">
+          {notes.map((n) => <li class="rounded-2xl bg-blush p-3"><p class="whitespace-pre-wrap">{n.body}</p><p class="mt-1 text-[13px] text-mute">{n.staff_name ?? 'Staff'} · {fmtDay(new Date(n.created_at))}, {fmtTime(new Date(n.created_at))}</p></li>)}
+          {c.notes && <li class="rounded-2xl bg-blush p-3"><p class="whitespace-pre-wrap">{c.notes}</p></li>}
+        </ul>
+      </section>
+
+      <section class="rounded-3xl bg-white p-5">
+        <h2 class="font-display text-xl font-extrabold">Contact and follow-up</h2>
+        <form method="post" class="mt-3 grid gap-3">
+          <input type="hidden" name="action" value="contact" />
+          <label class="block text-[15px] font-medium">Name<input class="field mt-1" name="name" value={c.name} required /></label>
+          <label class="block text-[15px] font-medium">Mobile<input class="field mt-1" name="phone" value={prettyPhone(c.phone)} required /></label>
+          <label class="block text-[15px] font-medium">Email<input class="field mt-1" name="email" type="email" value={c.email ?? ''} /></label>
+          <label class="block text-[15px] font-medium">Follow up on<input class="field mt-1" name="follow_up_on" type="date" value={c.follow_up_on ?? ''} /></label>
+          <label class="flex gap-2 text-[15px]"><input type="checkbox" name="sms" checked={!!c.sms_consent_at} class="mt-1 h-5 w-5 accent-[#e0262f]" /> Agreed to appointment texts{c.sms_opted_out_at && <span class="text-red-deep"> (replied STOP)</span>}</label>
+          <label class="flex gap-2 text-[15px]"><input type="checkbox" name="mkt" checked={!!c.marketing_consent_at} class="mt-1 h-5 w-5 accent-[#e0262f]" /> Agreed to follow-up and offer texts</label>
+          <label class="flex gap-2 text-[15px]"><input type="checkbox" name="email_ok" checked={!c.email_opted_out_at} class="mt-1 h-5 w-5 accent-[#e0262f]" /> Gets follow-up emails{c.email_opted_out_at && <span class="text-mute"> (unsubscribed; tick only if they asked to rejoin)</span>}</label>
+          <label class="flex gap-2 text-[15px]"><input type="checkbox" name="closed" checked={!!c.closed_at} class="mt-1 h-5 w-5 accent-[#e0262f]" /> Not interested (stops all follow-ups)</label>
+          <button class="btn btn-red self-start">Save</button>
+        </form>
+      </section>
+
+      <section class="rounded-3xl bg-white p-5">
+        <h2 class="font-display text-xl font-extrabold">Messages sent</h2>
+        {messages.length === 0 && <p class="mt-3 text-mute">None yet.</p>}
+        <ul class="mt-2 divide-y divide-line text-[14px]">
+          {messages.map((m) => <li class="flex justify-between gap-2 py-2"><span>{m.kind.replaceAll('_', ' ')} · {m.channel}</span><span class="text-mute">{m.status} · {fmtDay(new Date(m.created_at))}</span></li>)}
+        </ul>
+      </section>
+    </div>
+  </div>
+</StudioShell>
+
+<style>
+  .chip { display: inline-block; border-radius: 999px; padding: .1rem .6rem; font-size: 13px; font-weight: 600; background: var(--color-blush); color: var(--color-ink); }
+  .chip-ok { background: #e8f5ee; color: #174d31; }
+  .chip-warn { background: #fdf0e6; color: #7a3d0b; }
+  .dots { display: flex; flex-wrap: wrap; gap: 5px; }
+  .dots span { width: 18px; height: 18px; border-radius: 999px; border: 2px solid var(--color-line); }
+  .dots .d-done { background: var(--color-red); border-color: var(--color-red); }
+  .dots .d-booked { border-color: var(--color-red); background: #fde3e5; }
+  .sbtn { min-height: 44px; padding: 0 .9rem; border-radius: 999px; border: 1px solid var(--color-line); background: #fff; font-weight: 600; font-size: 14px; }
+  .sbtn:hover { border-color: var(--color-ink); }
+  .opt { display: flex; align-items: center; gap: .5rem; min-height: 48px; padding: 0 .9rem; border: 1px solid var(--color-line); border-radius: .9rem; background: #fff; font-size: 15px; }
+  .opt:has(input:checked) { border-color: var(--color-red); box-shadow: 0 0 0 1px var(--color-red); }
+  .opt:has(input:disabled) { opacity: .5; }
+</style>

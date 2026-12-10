@@ -64,13 +64,13 @@ export interface VisitInfo {
   serviceName: string; start: Date; durationMin: number; manageToken: string; language?: 'en' | 'es';
 }
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
-const first = (n: string) => n.trim().split(/\s+/)[0];
+export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+export const first = (n: string) => n.trim().split(/\s+/)[0];
 
 function when(v: VisitInfo) { return `${fmtDay(v.start, v.language)} at ${fmtTime(v.start, v.language)}`; }
 function manageUrl(v: VisitInfo) { return `${siteUrl()}/visit/${v.manageToken}`; }
 
-function shell(title: string, bodyHtml: string) {
+export function shell(title: string, bodyHtml: string, footerHtml = '') {
   return `<!doctype html><html><body style="margin:0;background:#f7eef1;font-family:Helvetica,Arial,sans-serif;color:#22111b">
 <div style="max-width:560px;margin:0 auto;padding:28px 18px">
 <div style="background:#1a0a16;border-radius:18px 18px 0 0;padding:22px 26px;color:#fbecef">
@@ -78,7 +78,7 @@ function shell(title: string, bodyHtml: string) {
 <div style="font-size:24px;font-weight:800;margin-top:6px">${esc(title)}</div></div>
 <div style="height:4px;background:linear-gradient(90deg,#1a0a16,#e0262f,#ff8a6a)"></div>
 <div style="background:#fff;border-radius:0 0 18px 18px;padding:24px 26px;font-size:16px;line-height:1.55">${bodyHtml}
-<p style="margin:24px 0 0;font-size:14px;color:#6d5662">${esc(site.street)}, ${esc(site.city)}, ${esc(site.region)} · ${esc(site.phone)}</p></div></div></body></html>`;
+<p style="margin:24px 0 0;font-size:14px;color:#6d5662">${esc(site.street)}, ${esc(site.city)}, ${esc(site.region)} ${esc(site.zip)} · ${esc(site.phone)}</p>${footerHtml}</div></div></body></html>`;
 }
 
 function visitBlock(v: VisitInfo) {
@@ -88,7 +88,7 @@ function visitBlock(v: VisitInfo) {
 <tr><td style="padding:6px 0;color:#6d5662">Where</td><td style="padding:6px 0;text-align:right"><a href="${site.mapsUrl}" style="color:#d41f2b">${esc(site.street)}</a></td></tr></table>`;
 }
 
-function button(href: string, label: string) {
+export function button(href: string, label: string) {
   return `<a href="${href}" style="display:inline-block;background:#e0262f;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:999px">${esc(label)}</a>`;
 }
 
@@ -150,4 +150,46 @@ export async function notifyStudio(v: VisitInfo, verb: 'booked' | 'cancelled') {
   const html = shell(verb === 'booked' ? 'New booking' : 'Visit cancelled', `${visitBlock(v)}<p>${esc(v.clientName)} · ${esc(v.phone)}${v.email ? ' · ' + esc(v.email) : ''}</p>
 <p>${button(siteUrl() + '/studio', 'Open the studio dashboard')}</p>`);
   await sendEmail(to, subject, html, subject, { appointmentId: v.appointmentId, kind: `studio_${verb}` }).catch(() => {});
+}
+
+// ---------- payments ----------
+
+const dollars = (c: number) => '$' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0 });
+
+export interface PayInfo { clientId: string; clientName: string; phone: string; email: string | null; planName: string; amountCents: number; kind: string; payToken: string }
+export const payUrl = (token: string) => `${siteUrl()}/pay/${token}`;
+
+/** Sends a "here's your secure payment link" message. Texts only go to people who agreed to texts. */
+export async function sendPayLink(p: PayInfo, opts: { sms: boolean; email: boolean }) {
+  const ctx = { clientId: p.clientId, kind: 'pay_link' };
+  const price = p.kind === 'subscription' ? `${dollars(p.amountCents)}/month` : dollars(p.amountCents);
+  const jobs: Promise<unknown>[] = [];
+  if (opts.email && p.email) {
+    const html = shell('Your secure payment link', `<p>Hi ${esc(first(p.clientName))}, here's the link to pay for your <b>${esc(p.planName)}</b> (${price}).</p>
+<p>You can pay by card, or choose Affirm or Klarna at checkout to pay over time where available.</p>
+<p style="margin:20px 0">${button(payUrl(p.payToken), 'Pay securely')}</p><p style="font-size:14px;color:#6d5662">Payments are processed by Stripe. We never see your card number.</p>`);
+    jobs.push(sendEmail(p.email, `Your payment link: ${p.planName}`, html, `Pay for your ${p.planName} (${price}): ${payUrl(p.payToken)}`, ctx));
+  }
+  if (opts.sms) jobs.push(sendSms(p.phone, `Muleshoe Body Studio: here's your secure link to pay for your ${p.planName} (${price}): ${payUrl(p.payToken)}`, ctx));
+  const r = await Promise.allSettled(jobs);
+  return { sent: r.filter((x) => x.status === 'fulfilled').length, tried: jobs.length };
+}
+
+export async function sendPurchaseConfirmation(p: Omit<PayInfo, 'payToken'> & { sessions: number | null; sessionsPerMonth: number | null }) {
+  const ctx = { clientId: p.clientId, kind: 'purchase' };
+  const studioTo = env('STUDIO_NOTIFY_EMAIL');
+  const what = p.kind === 'package' ? `${p.sessions} sessions are ready for you to book.`
+    : p.kind === 'subscription' ? `Your membership is active${p.sessionsPerMonth ? ` and includes ${p.sessionsPerMonth} sessions a month` : ''}. It renews monthly until you cancel.`
+    : 'Your session is paid.';
+  const jobs: Promise<unknown>[] = [];
+  if (p.email) {
+    const html = shell('Payment received', `<p>Thank you, ${esc(first(p.clientName))}. We received your payment for the <b>${esc(p.planName)}</b>.</p><p>${esc(what)}</p>
+<p style="margin:20px 0">${button(siteUrl() + '/book', 'Book your next session')}</p><p style="font-size:14px;color:#6d5662">Stripe emails your receipt separately.</p>`);
+    jobs.push(sendEmail(p.email, `Payment received: ${p.planName}`, html, `Thank you! We received your payment for the ${p.planName}. ${what} Book: ${siteUrl()}/book`, ctx));
+  }
+  if (studioTo) {
+    const subject = `Paid: ${p.clientName}, ${p.planName} (${dollars(p.amountCents)}${p.kind === 'subscription' ? '/mo' : ''})`;
+    jobs.push(sendEmail(studioTo, subject, shell('New payment', `<p>${esc(subject)}</p><p>${button(siteUrl() + '/studio/clients/' + p.clientId, 'Open client')}</p>`), subject, { clientId: p.clientId, kind: 'studio_paid' }));
+  }
+  await Promise.allSettled(jobs);
 }

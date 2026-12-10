@@ -1,11 +1,14 @@
 import { q, tx } from './db';
 import { daySlots, pickSpots, type Busy, type Hours } from './slots';
 import { addDays, studioDate, studioInstant, weekday, isDate } from './time';
+import { planForVisit, settlePlan } from './plans';
 
 export const BOOKING_WINDOW_DAYS = 45;
 export const PUBLIC_NOTICE_MIN = 60;
 export const SMS_CONSENT_TEXT =
   'Yes, text me appointment confirmations and reminders from Muleshoe Body Studio. Msg frequency varies, about 3 per visit. Msg & data rates may apply. Reply STOP to opt out, HELP for help.';
+export const MARKETING_CONSENT_TEXT =
+  'Yes, Muleshoe Body Studio may text me follow-ups and offers at this number. Up to 4 msgs/month. Consent is not a condition of purchase. Msg & data rates may apply. Reply STOP to opt out.';
 
 export interface Service {
   id: string; name: string; name_es: string | null; description: string;
@@ -63,7 +66,10 @@ export class BookingError extends Error {
 
 export interface NewBooking {
   serviceId: string; start: Date; name: string; phone: string; email: string | null;
-  smsConsent: boolean; payType: 'free' | 'single' | 'plan' | 'maintenance'; goal: string;
+  smsConsent: boolean; marketingConsent?: boolean; goal: string;
+  /** 'auto' uses the client's plan or membership when they have one; 'single' always charges per visit */
+  payType?: 'auto' | 'single';
+  touch?: Record<string, string>;
   source: 'web' | 'studio'; staffId?: string | null; language?: 'en' | 'es';
   /** staff may book outside hours / with no notice */
   override?: boolean;
@@ -87,15 +93,21 @@ export async function createBooking(b: NewBooking) {
   try {
     return await tx(async (c) => {
       const client = (await c.query(
-        `insert into clients (name, phone, email, sms_consent_at, sms_consent_text, language)
-         values ($1, $2, $3, case when $4 then now() end, case when $4 then $5 end, $6)
+        `insert into clients (name, phone, email, sms_consent_at, sms_consent_text, language, marketing_consent_at, marketing_consent_text, first_touch)
+         values ($1, $2, $3, case when $4 then now() end, case when $4 then $5 end, $6,
+                 case when $8 then now() end, case when $8 then $9 end, $10)
          on conflict (phone) do update set
            name = case when $7 = 'studio' then excluded.name else clients.name end,
            email = coalesce(excluded.email, clients.email),
            sms_consent_at = case when $4 then now() else clients.sms_consent_at end,
-           sms_consent_text = case when $4 then $5 else clients.sms_consent_text end
+           sms_consent_text = case when $4 then $5 else clients.sms_consent_text end,
+           sms_opted_out_at = case when $4 then null else clients.sms_opted_out_at end,
+           marketing_consent_at = case when $8 then now() else clients.marketing_consent_at end,
+           marketing_consent_text = case when $8 then $9 else clients.marketing_consent_text end,
+           closed_at = null
          returning *`,
-        [b.name, b.phone, b.email, b.smsConsent, SMS_CONSENT_TEXT, b.language ?? 'en', b.source],
+        [b.name, b.phone, b.email, b.smsConsent, SMS_CONSENT_TEXT, b.language ?? 'en', b.source,
+         !!b.marketingConsent, MARKETING_CONSENT_TEXT, b.touch ?? {}],
       )).rows[0];
 
       if (b.source === 'web') {
@@ -114,10 +126,19 @@ export async function createBooking(b: NewBooking) {
       const spots = pickSpots(busyRows, start, end, service.spots);
       if (!spots) throw new BookingError('slot_taken', 'That time is no longer open. Please pick another.');
 
+      // Paid visits draw from the client's plan or membership when they have room.
+      let payType: 'free' | 'single' | 'plan' | 'maintenance' = 'single';
+      let planId: string | null = null;
+      if (service.price_cents === 0) payType = 'free';
+      else if (b.payType !== 'single') {
+        const plan = await planForVisit(c, client.id, start);
+        if (plan) { planId = plan.id; payType = plan.kind === 'package' ? 'plan' : 'maintenance'; }
+      }
+
       const appt = (await c.query(
-        `insert into appointments (client_id, service_id, starts_at, ends_at, pay_type, goal, source, created_by)
-         values ($1,$2,$3,$4,$5,$6,$7,$8) returning *`,
-        [client.id, service.id, start, end, service.price_cents === 0 ? 'free' : b.payType, b.goal, b.source, b.staffId ?? null],
+        `insert into appointments (client_id, service_id, starts_at, ends_at, pay_type, goal, source, created_by, client_plan_id, touch)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning *`,
+        [client.id, service.id, start, end, payType, b.goal, b.source, b.staffId ?? null, planId, b.touch ?? {}],
       )).rows[0];
       for (const spot of spots) {
         await c.query(`insert into appointment_spots (appointment_id, spot, during) values ($1,$2,tstzrange($3,$4))`, [appt.id, spot, start, end]);
@@ -165,8 +186,14 @@ export async function cancelAppointment(id: string, by: { staffId?: string | nul
 
 export async function setStatus(id: string, status: 'booked' | 'checked_in' | 'completed' | 'no_show', staffId: string) {
   await tx(async (c) => {
-    const appt = (await c.query(`update appointments set status = $2 where id = $1 and status <> 'cancelled' returning id`, [id, status])).rows[0];
+    const appt = (await c.query(`update appointments set status = $2 where id = $1 and status <> 'cancelled' returning id, client_plan_id`, [id, status])).rows[0];
     if (!appt) return;
+    if (status === 'completed') await settlePlan(c, appt.client_plan_id);
+    // undoing a "done" reopens a package that was closed by it
+    if (status === 'booked' && appt.client_plan_id) {
+      await c.query(`update client_plans p set status = 'active' where p.id = $1 and p.status = 'completed'
+        and (select count(*) from appointments a where a.client_plan_id = p.id and a.status = 'completed') < p.sessions_total`, [appt.client_plan_id]);
+    }
     // a finished or missed visit frees nothing (its time has passed), but stop any reminders still queued
     if (status === 'completed' || status === 'no_show') {
       await c.query(`update scheduled_messages set status = 'skipped' where appointment_id = $1 and status = 'pending'`, [id]);
@@ -178,7 +205,7 @@ export async function setStatus(id: string, status: 'booked' | 'checked_in' | 'c
 export async function findByToken(token: string) {
   if (!/^[a-f0-9]{36}$/.test(token)) return null;
   return (await q(
-    `select a.*, c.name client_name, c.phone, c.email, s.name service_name, s.name_es service_name_es, s.duration_min
+    `select a.*, c.name client_name, c.phone, c.email, s.name service_name, s.name_es service_name_es, s.duration_min, s.price_cents
      from appointments a join clients c on c.id = a.client_id join services s on s.id = a.service_id
      where a.manage_token = $1`, [token],
   ))[0] ?? null;
