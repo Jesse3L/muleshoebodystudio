@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import { site } from '../site';
 import { SMS_CONSENT_TEXT } from '../lib/booking';
 ---
-<Base title="Book a Free Assessment | Muleshoe Body Studio" description="Book a free assessment and demo, or a red light session, at Muleshoe Body Studio in Muleshoe, TX. Live times, Monday to Thursday." overlay={false}>
+<Base title="Book a Free Assessment | Muleshoe Body Studio" description="Book a free assessment and demo, or a red laser session, at Muleshoe Body Studio in Muleshoe, TX. Live times, Monday to Thursday." overlay={false}>
   <main class="bg-blush">
     <section class="dusk">
       <div class="mx-auto max-w-[1000px] px-4 pb-10 pt-10 sm:px-8">
@@ -18,7 +18,7 @@ import { SMS_CONSENT_TEXT } from '../lib/booking';
         <h2 class="font-display text-2xl font-extrabold">1. What's this visit?</h2>
         <div class="mt-5 grid gap-3 sm:grid-cols-2">
           <label class="choice"><input type="radio" name="kind" value="assessment" checked /><span><b>Free assessment & demo</b><small>First visit. Goals, measurements, a short demo. 30–45 min.</small></span></label>
-          <label class="choice"><input type="radio" name="kind" value="session" /><span><b>Red light session</b><small>20–25 minutes including setup. ${site.prices.single}, or part of your plan.</small></span></label>
+          <label class="choice"><input type="radio" name="kind" value="session" /><span><b>Red laser session</b><small>20–25 minutes including setup. ${site.prices.single}, or part of your plan.</small></span></label>
         </div>
         <div id="session-opts" class="mt-6 grid gap-6 border-t border-line pt-6 md:grid-cols-2" hidden>
           <fieldset>

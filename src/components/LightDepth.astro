@@ -34,9 +34,9 @@
       const v = +range.value, vis = v < 700;
       out.textContent = `${v} nm ${vis ? '(visible red)' : '(near-infrared, invisible)'}`;
       text.textContent = v < 640
-        ? 'Shorter red light is mostly absorbed near the surface, in the outer skin and upper dermis.'
+        ? 'Shorter red wavelengths are mostly absorbed near the surface, in the outer skin and upper dermis.'
         : v < 760
-          ? 'Red light around 680 nm reaches the dermis, where skin cells make collagen, and the top of the fat layer.'
+          ? 'Red laser light around 680 nm reaches the dermis, where skin cells make collagen, and the top of the fat layer.'
           : 'Near-infrared around 980 nm travels deeper, through the skin into the fat layer, and warms the area. That warmth is what you feel during a session.';
       let y = 0, s = '';
       const fs = W < 420 ? 13 : 14;
