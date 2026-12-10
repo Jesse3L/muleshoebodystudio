@@ -37,11 +37,11 @@ export const treatments: Treatment[] = [
   {
     slug: 'weight-loss-support',
     name: 'Weight-loss support',
-    short: 'Red light alongside the eating and movement habits that move the scale.',
-    seoTitle: 'Red Light Therapy for Weight Loss in Muleshoe, TX | Muleshoe Body Studio',
-    description: 'Does red light therapy help with weight loss? What the research shows, what the invisa-RED is cleared for, and how sessions fit a real plan. Muleshoe, TX.',
+    short: 'Red laser technology alongside the eating and movement habits that move the scale.',
+    seoTitle: 'Red Laser Technology for Weight Loss in Muleshoe, TX | Muleshoe Body Studio',
+    description: 'Does red laser technology help with weight loss? What the research shows, what the invisa-RED is cleared for, and how sessions fit a real plan. Muleshoe, TX.',
     image: 'weight', status: 'support',
-    lead: 'People search for "red light therapy for weight loss" more than anything else about this technology, so here is the straight answer.',
+    lead: 'People ask whether red laser technology helps with weight loss more than anything else about it, so here is the straight answer.',
     sections: [
       { h: 'The honest version', p: [
         'The invisa-RED is not a weight-loss device and isn\'t cleared as one. It is cleared to reduce inches at the waist, hips and thighs. Losing inches and losing weight are related but not the same thing.',
@@ -60,14 +60,14 @@ export const treatments: Treatment[] = [
     slug: 'cellulite',
     name: 'Cellulite',
     short: 'Smoother-looking skin on thighs and hips, as part of a contouring plan.',
-    seoTitle: 'Cellulite Treatment with Red Light in Muleshoe, TX | Muleshoe Body Studio',
-    description: 'Red light for the look of cellulite on thighs and hips: what the research says, what to expect, and how it fits an invisa-RED plan in Muleshoe, TX.',
+    seoTitle: 'Cellulite Treatment with Red Laser Technology in Muleshoe, TX | Muleshoe Body Studio',
+    description: 'Red laser technology for the look of cellulite on thighs and hips: what the research says, what to expect, and how it fits an invisa-RED plan in Muleshoe, TX.',
     image: 'cellulite', status: 'research',
     lead: 'Cellulite is fat pushing up between bands of connective tissue under the skin. Most women and plenty of men have it, at every size.',
     sections: [
       { h: 'What the research says', p: [
         'Studies on red and near-infrared light for cellulite are promising but still early, and most were done with other devices. We treat it as a welcome side effect of contouring the thighs and hips, not a separate promise.',
-        'Where light may help: smaller fat cells push less against the skin, and red light has been linked to collagen production, which supports firmer skin over time.',
+        'Where light may help: smaller fat cells push less against the skin, and red and near-infrared light have been linked to collagen production, which supports firmer skin over time.',
       ] },
       { h: 'What we do', p: [
         'Cellulite areas are treated within your body contouring sessions. We photograph the area with your permission at the start so you can compare later in the same light.',
@@ -81,13 +81,13 @@ export const treatments: Treatment[] = [
     slug: 'skin-tightening',
     name: 'Skin & collagen',
     short: 'Firmer-feeling skin as you lose inches, backed by collagen research.',
-    seoTitle: 'Red Light Skin Tightening & Collagen in Muleshoe, TX | Muleshoe Body Studio',
-    description: 'How red light supports collagen and firmer-feeling skin on arms, tummy and thighs. What studies show and what to expect. Muleshoe, TX.',
+    seoTitle: 'Red Laser Skin Tightening & Collagen in Muleshoe, TX | Muleshoe Body Studio',
+    description: 'How red laser technology supports collagen and firmer-feeling skin on arms, tummy and thighs. What studies show and what to expect. Muleshoe, TX.',
     image: 'arm', status: 'research',
     lead: 'When the body gets smaller, skin needs time to catch up. Collagen is the protein that gives it that spring back.',
     sections: [
       { h: 'Light and collagen', p: [
-        'In a controlled study, people treated with red and near-infrared light had better skin feel and higher collagen density measured by ultrasound than people who weren\'t treated. Skin cells called fibroblasts make collagen, and red light appears to give them more energy to do it.',
+        'In a controlled study, people treated with red and near-infrared light had better skin feel and higher collagen density measured by ultrasound than people who weren\'t treated. Skin cells called fibroblasts make collagen, and red and near-infrared light appear to give them more energy to do it.',
         'Those studies used other light devices, mostly on the face. We describe this as a likely benefit, not a cleared use of the invisa-RED.',
       ] },
       { h: 'Where clients notice it', p: [
@@ -102,7 +102,7 @@ export const treatments: Treatment[] = [
     slug: 'aesthetics',
     name: 'Aesthetic sessions',
     short: 'Shorter, targeted sessions for arms, back, legs and smaller areas.',
-    seoTitle: 'Aesthetic Red Light Sessions in Muleshoe, TX | Muleshoe Body Studio',
+    seoTitle: 'Aesthetic Red Laser Sessions in Muleshoe, TX | Muleshoe Body Studio',
     description: 'Targeted invisa-RED aesthetic sessions for arms, back, legs and smaller areas in Muleshoe, TX. Single sessions $60. Book a free assessment.',
     image: 'studio', status: 'support',
     lead: 'Not everyone needs a full plan. Aesthetic sessions treat one or two areas you care about, using part of the machine.',
