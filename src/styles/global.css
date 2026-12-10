@@ -1,20 +1,18 @@
-/* Hallmark · built: the project · redesign: full · theme: custom (kept brand) · idea: "Measured at the horizon: the High Plains horizon is the one ruler; the machine stands on it and the studio's numbers sit on it as distances" · vibe: "warm dusk, small-town, measured, plain-spoken" · paper light (dark hero and footer) · display Anybody (brand) · body Figtree · accent therapy red · posture: light/grotesk-heavy/warm · hero: the machine standing on the horizon, sun rising behind · signature: the plan tape */
-/* critique: plum and one red sits near "near-black plus one neon"; dark is held to the hero, the light slider and the footer, sky blue is the second colour on light grounds */
 @import "tailwindcss";
 @import "@fontsource-variable/anybody/standard.css";
-@import "@fontsource-variable/figtree";
+@import "@fontsource-variable/instrument-sans";
 
 /* High Plains Afterglow: the flat West Texas horizon at dusk, lit red from below like the machine. */
 @theme {
   --font-display: "Anybody Variable", "Arial Black", ui-sans-serif, sans-serif;
-  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
 
   --color-night: #1a0a16;      /* plum night */
   --color-night-2: #2a1022;
   --color-dusk: #3a1430;
   --color-wine: #6b1a2b;
   --color-ink: #22111b;
-  --color-mute: #6a5360;
+  --color-mute: #6d5662;
   --color-blush: #fbf3f5;      /* page ground */
   --color-petal: #f3dde3;
   --color-line: #eadbe0;
@@ -23,21 +21,16 @@
   --color-glow: #ff7a66;
   --color-sky: #8cc8ee;        /* High Plains sky */
   --color-sky-deep: #2a78b0;
-  --color-sky-ink: #1d5f8f;
-  --color-on-dark: #f6e3e8;    /* body text on night */
-  --color-on-dark-2: #e9c9d2;  /* secondary text on night */
-  --color-ember: #ffb3b8;      /* small labels on night */
   --color-sage: #1f7a4a;
 }
 
-html { scroll-behavior: smooth; overflow-x: clip; }
+html { scroll-behavior: smooth; }
 body {
   font-family: var(--font-sans);
   background: #fff;
   color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
-  font-size: 17px;
 }
 
 .font-display { font-stretch: 125%; letter-spacing: -0.02em; }
@@ -53,32 +46,32 @@ h1, h2, h3 { text-wrap: balance; }
 }
 .horizon-line { height: 1px; background: linear-gradient(90deg, transparent, #ff8a7a 15%, #ffd1c4 50%, #ff8a7a 85%, transparent); }
 .ground { background: linear-gradient(180deg, #24091a, #12050d); }
-.furrows { display: none; }
+.furrows {
+  background-image: repeating-linear-gradient(180deg, rgba(255, 107, 107, .16) 0 1px, transparent 1px 14px);
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent);
+  mask-image: linear-gradient(180deg, #000, transparent);
+}
 
 .sun {
   border-radius: 9999px;
   background: radial-gradient(circle at 50% 60%, #ffd9cc 0%, #ff8a6a 30%, #ff3b3f 58%, rgba(224, 38, 47, 0) 72%);
 }
 @keyframes rise { from { transform: translateY(28%); } to { transform: translateY(0); } }
-@keyframes stand { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-.sun-rise { animation: rise 1.6s cubic-bezier(.19, 1, .22, 1) both; }
-.stand-up { animation: stand .7s cubic-bezier(.19, 1, .22, 1) .2s both; }
-@media (prefers-reduced-motion: reduce) { .sun-rise, .stand-up { animation: none; } html { scroll-behavior: auto; } }
+.sun-rise { animation: rise 2.4s cubic-bezier(.2, .7, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .sun-rise { animation: none; } html { scroll-behavior: auto; } }
 
 @layer components {
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
   min-height: 48px; padding: 0 1.4rem; border-radius: 999px; font-weight: 650;
-  white-space: nowrap;
-  transition: transform 160ms cubic-bezier(.23, 1, .32, 1), background-color 150ms ease;
+  transition: transform .15s ease, background-color .15s ease, box-shadow .15s ease;
 }
-.btn:active { transform: scale(.97); }
-.btn-red { background: var(--color-red); color: #fff; }
+.btn:active { transform: translateY(1px); }
+.btn-red { background: var(--color-red); color: #fff; box-shadow: 0 10px 30px -10px rgba(224, 38, 47, .8); }
 .btn-red:hover { background: var(--color-red-deep); }
 .btn-ghost { border: 1px solid currentColor; }
 .btn-ghost:hover { background: rgba(255, 255, 255, .08); }
-:focus-visible { outline: 3px solid var(--color-sky); outline-offset: 2px; transition: none; }
-.btn-ghost:active { background: rgba(255, 255, 255, .14); }
+:focus-visible { outline: 3px solid var(--color-sky); outline-offset: 2px; }
 
 .field {
   width: 100%; min-height: 48px; border-radius: 12px; border: 1px solid var(--color-line);
@@ -98,19 +91,6 @@ h1, h2, h3 { text-wrap: balance; }
 details summary::-webkit-details-marker { display: none; }
 details[open] .faq-icon { transform: rotate(45deg); }
 
-@media (prefers-reduced-motion: no-preference) {
-  .js .reveal:not(.in) { opacity: 0; transform: translateY(16px); }
-  .js .reveal { transition: opacity .7s cubic-bezier(.19, 1, .22, 1), transform .7s cubic-bezier(.19, 1, .22, 1); }
-}
+.js .reveal { opacity: 0; transform: translateY(16px); transition: opacity .7s ease, transform .7s ease; }
 .js .reveal.in { opacity: 1; transform: none; }
-
-
-/* Hero: the machine standing on the horizon */
-.hero-sky { background: linear-gradient(180deg, var(--color-night) 0%, #2e1028 46%, #5a1730 82%, #8a2a33 100%); }
-/* a crisp sun, half sunk at the horizon: a disc, not a glow */
-.sun-disc { border-radius: 9999px; background: linear-gradient(180deg, var(--color-glow) 0%, var(--color-red) 55%); }
-.hero-ground { position: relative; background: linear-gradient(180deg, var(--color-dusk) 0%, var(--color-night-2) 100%); }
-.hero-ground .rows { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--color-wine); opacity: .7; }
-.phone-bar { transition: transform 240ms cubic-bezier(.23, 1, .32, 1); }
-.phone-bar.away { transform: translateY(110%); }
-@media (prefers-reduced-motion: reduce) { .phone-bar { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .js .reveal { opacity: 1; transform: none; transition: none; } }
