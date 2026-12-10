@@ -1,14 +1,19 @@
 ---
 import '../styles/global.css';
 import { site } from '../site';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
 
 interface Props {
   title: string;
   description: string;
   image?: string;
   schema?: object[];
+  overlay?: boolean;   // header sits over a dusk hero
+  chrome?: boolean;    // false for studio pages
+  noindex?: boolean;
 }
-const { title, description, image = '/og-image.jpg', schema = [] } = Astro.props;
+const { title, description, image = '/og-image.jpg', schema = [], overlay = true, chrome = true, noindex = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site ?? site.url).href;
 const ogImage = new URL(image, Astro.site ?? site.url).href;
 ---
@@ -20,12 +25,11 @@ const ogImage = new URL(image, Astro.site ?? site.url).href;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="theme-color" content="#1d1613" />
+    <meta name="theme-color" content="#1a0a16" />
     <meta name="geo.region" content="US-TX" />
     <meta name="geo.placename" content="Muleshoe" />
-
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={site.name} />
     <meta property="og:title" content={title} />
@@ -36,14 +40,20 @@ const ogImage = new URL(image, Astro.site ?? site.url).href;
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
-
     {schema.map((s) => <script type="application/ld+json" set:html={JSON.stringify(s)} />)}
-    <!-- Vercel Web Analytics -->
     <script is:inline>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
     <script is:inline defer src="/_vercel/insights/script.js"></script>
   </head>
-  <body class="min-h-screen pb-20 md:pb-0">
+  <body class={chrome ? 'min-h-screen pb-20 lg:pb-0' : 'min-h-screen bg-blush'}>
+    {chrome && <Header overlay={overlay} />}
     <slot />
+    {chrome && <Footer />}
+    {chrome && Astro.url.pathname !== '/book' && (
+      <div class="fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-white/10 bg-night/95 p-3 backdrop-blur lg:hidden">
+        <a href={site.phoneHref} class="btn btn-ghost flex-1 text-white">Call</a>
+        <a href="/book" class="btn btn-red flex-[2]">Book free assessment</a>
+      </div>
+    )}
     <script>
       const io = new IntersectionObserver(
         (entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }),

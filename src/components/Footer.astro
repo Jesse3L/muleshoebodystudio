@@ -1,0 +1,32 @@
+---
+import Logo from './Logo.astro';
+import { site } from '../site';
+---
+<footer class="dusk relative overflow-hidden">
+  <div class="mx-auto max-w-[1240px] px-4 pb-10 pt-16 sm:px-8">
+    <div class="grid gap-10 md:grid-cols-[1.3fr_1fr_1fr]">
+      <div>
+        <Logo />
+        <p class="mt-5 max-w-sm text-[#f0d4dc]">invisa-RED™ red light laser treatments for body contouring, inch loss and skin, in Muleshoe on the West Texas High Plains. A studio of Leal Family Chiropractic.</p>
+      </div>
+      <div>
+        <h2 class="font-display text-lg font-bold">Visit</h2>
+        <p class="mt-3 text-[#f0d4dc]"><a class="hover:text-white" href={site.mapsUrl}>{site.street}<br />{site.city}, {site.region} {site.zip}</a></p>
+        <p class="mt-3 text-[#f0d4dc]">{site.hours}</p>
+        <p class="mt-3"><a class="text-white underline underline-offset-4" href={site.phoneHref}>{site.phone}</a></p>
+      </div>
+      <div>
+        <h2 class="font-display text-lg font-bold">Learn</h2>
+        <ul class="mt-3 space-y-2 text-[#f0d4dc]">
+          <li><a class="hover:text-white" href="/how-it-works">How it works</a></li>
+          <li><a class="hover:text-white" href="/treatments">Treatments</a></li>
+          <li><a class="hover:text-white" href="/science">The science</a></li>
+          <li><a class="hover:text-white" href="/safety">Safety: who it's not for</a></li>
+          <li><a class="hover:text-white" href="/faq">Questions</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="horizon-line mt-12"></div>
+    <p class="mt-6 text-sm text-[#d9b3bf]">The invisa-RED ELITE is FDA 510(k) cleared (K192275) for the temporary reduction of waist, hip and thigh circumference. Other effects described on this site come from published research on red and near-infrared light in general. Individual results vary. © {new Date().getFullYear()} {site.name}.</p>
+  </div>
+</footer>

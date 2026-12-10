@@ -1,0 +1,59 @@
+---
+import Base from '../../layouts/Base.astro';
+import { cancelAppointment, findByToken } from '../../lib/booking';
+import { dbConfigured } from '../../lib/db';
+import { notifyStudio } from '../../lib/notify';
+import { fmtDay, fmtTime } from '../../lib/time';
+import { site } from '../../site';
+
+export const prerender = false;
+
+const token = Astro.params.token ?? '';
+let appt = dbConfigured() ? await findByToken(token) : null;
+let message = '';
+if (appt && Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  if (form.get('action') === 'cancel' && appt.status === 'booked' && new Date(appt.starts_at) > new Date()) {
+    await cancelAppointment(appt.id, {});
+    await notifyStudio({ appointmentId: appt.id, clientId: appt.client_id, clientName: appt.client_name, phone: appt.phone, email: appt.email,
+      serviceName: appt.service_name, start: new Date(appt.starts_at), durationMin: appt.duration_min, manageToken: appt.manage_token }, 'cancelled');
+    appt = await findByToken(token);
+    message = 'Your visit is cancelled. We hope to see you soon.';
+  }
+}
+if (!appt) Astro.response.status = 404;
+const start = appt ? new Date(appt.starts_at) : null;
+const upcoming = !!appt && appt.status === 'booked' && start! > new Date();
+const statusLabel: Record<string, string> = { booked: 'Booked', checked_in: 'Checked in', completed: 'Completed', cancelled: 'Cancelled', no_show: 'Missed' };
+---
+<Base title="Your visit | Muleshoe Body Studio" description="Your visit at Muleshoe Body Studio." overlay={false} noindex>
+  <main class="bg-blush">
+    <div class="mx-auto max-w-xl px-4 py-14">
+      {!appt ? (
+        <div class="rounded-3xl bg-white p-8"><h1 class="font-display text-3xl font-extrabold">We couldn't find that visit</h1><p class="mt-3 text-mute">The link may be incomplete. Call us at <a class="text-red-deep underline" href={site.phoneHref}>{site.phone}</a>.</p></div>
+      ) : (
+        <div class="overflow-hidden rounded-3xl bg-white">
+          <div class="dusk px-7 py-6"><p class="text-[#ffb3b8]">{statusLabel[appt.status]}</p><h1 class="mt-1 font-display text-3xl font-extrabold wide">{fmtDay(start!)}</h1><p class="mt-1 text-xl">{fmtTime(start!)}</p></div>
+          <div class="p-7">
+            {message && <p class="mb-5 rounded-2xl bg-[#e8f5ee] p-4 text-[#174d31]" role="status">{message}</p>}
+            <dl class="grid grid-cols-[7rem_minmax(0,1fr)] gap-y-3">
+              <dt class="text-mute">Visit</dt><dd class="font-semibold">{appt.service_name}</dd>
+              <dt class="text-mute">Name</dt><dd>{appt.client_name}</dd>
+              <dt class="text-mute">Where</dt><dd><a class="text-red-deep underline" href={site.mapsUrl}>{site.street}, {site.city}</a></dd>
+            </dl>
+            {upcoming && (
+              <div class="mt-8 border-t border-line pt-6">
+                <p class="text-mute">Need a different time? Cancel this one and book again, or call <a class="text-red-deep underline" href={site.phoneHref}>{site.phone}</a>.</p>
+                <form method="post" class="mt-4 flex flex-col gap-3 sm:flex-row">
+                  <input type="hidden" name="action" value="cancel" />
+                  <button class="btn border border-red-deep text-red-deep hover:bg-red-deep hover:text-white" type="submit">Cancel this visit</button>
+                  <a class="btn btn-red" href="/book">Book another time</a>
+                </form>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  </main>
+</Base>

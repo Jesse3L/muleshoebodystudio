@@ -1,0 +1,173 @@
+---
+import StudioShell from '../../components/StudioShell.astro';
+import { q } from '../../lib/db';
+import { BookingError, cancelAppointment, createBooking, listServices, setStatus } from '../../lib/booking';
+import { notifyStudio, sendConfirmation } from '../../lib/notify';
+import { addDays, fmtDay, fmtTime, isDate, studioDate, studioInstant, toMinutes, TZ } from '../../lib/time';
+import { cleanText, isEmail, money, normalizePhone, prettyPhone } from '../../lib/validate';
+
+export const prerender = false;
+const staff = Astro.locals.staff!;
+const today = studioDate(new Date());
+const dParam = Astro.url.searchParams.get('d');
+const day = isDate(dParam) ? dParam! : today;
+let flash = '', error = '';
+
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const action = String(f.get('action'));
+  const id = String(f.get('id') ?? '');
+  try {
+    if (action === 'cancel') { await cancelAppointment(id, { staffId: staff.id }); flash = 'Visit cancelled. Reminders stopped.'; }
+    else if (['checked_in', 'completed', 'no_show', 'booked'].includes(action)) { await setStatus(id, action as any, staff.id); flash = 'Updated.'; }
+    else if (action === 'book') {
+      const date = String(f.get('date')), time = String(f.get('time'));
+      const phone = normalizePhone(f.get('phone'));
+      const email = cleanText(f.get('email'), 200).toLowerCase();
+      const name = cleanText(f.get('name'), 80);
+      if (!isDate(date) || !/^\d{2}:\d{2}$/.test(time)) throw new BookingError('invalid', 'Pick a date and time.');
+      if (name.length < 2 || !phone) throw new BookingError('invalid', 'Name and a 10-digit mobile number are required.');
+      if (email && !isEmail(email)) throw new BookingError('invalid', 'That email doesn\'t look right.');
+      const r = await createBooking({
+        serviceId: String(f.get('service')), start: studioInstant(date, toMinutes(time)), name, phone, email: email || null,
+        smsConsent: f.get('sms') === 'on', payType: (String(f.get('payType')) as any) || 'single', goal: cleanText(f.get('goal'), 300),
+        source: 'studio', staffId: staff.id, override: f.get('override') === 'on' && staff.role !== 'staff',
+      });
+      const info = { appointmentId: r.appointment.id, clientId: r.client.id, clientName: r.client.name, phone: r.client.phone, email: r.client.email,
+        serviceName: r.service.name, start: new Date(r.appointment.starts_at), durationMin: r.service.duration_min, manageToken: r.appointment.manage_token };
+      if (f.get('notify') === 'on') await sendConfirmation(info, !!r.client.sms_consent_at && !r.client.sms_opted_out_at).catch(() => {});
+      await q(`insert into audit_log (staff_id, action, detail) values ($1,'book',$2)`, [staff.id, { appointment: r.appointment.id }]);
+      flash = `Booked ${r.client.name}, ${fmtDay(info.start)} at ${fmtTime(info.start)}.`;
+    }
+  } catch (e: any) {
+    error = e instanceof BookingError ? e.message : 'Something went wrong. Nothing was changed.';
+    if (!(e instanceof BookingError)) console.error(e);
+  }
+}
+
+const services = await listServices(false);
+const hours = (await q<any>('select opens, closes from business_hours where weekday = extract(dow from $1::date)', [day]))[0];
+const closure = (await q<any>('select reason from closures where day = $1', [day]))[0];
+const appts = await q<any>(
+  `select a.*, c.name client_name, c.phone, c.email, c.sms_consent_at, s.name service_name, s.spots,
+          array(select spot from appointment_spots x where x.appointment_id = a.id order by spot) spot_list
+   from appointments a join clients c on c.id = a.client_id join services s on s.id = a.service_id
+   where a.starts_at >= $1 and a.starts_at < $2 order by a.starts_at`,
+  [studioInstant(day, 0), studioInstant(addDays(day, 1), 0)],
+);
+const live = appts.filter((a) => a.status !== 'cancelled');
+const weekCount = (await q<any>(`select count(*)::int n from appointments where status = 'booked' and starts_at between now() and now() + interval '7 days'`))[0].n;
+
+// lane grid: 15-minute columns across opening hours (default 8–5)
+const openM = hours?.opens ? toMinutes(hours.opens) : 480, closeM = hours?.closes ? toMinutes(hours.closes) : 1020;
+const cols = Math.max(4, Math.ceil((closeM - openM) / 15));
+const minuteOf = (d: Date) => { const p = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(d); return +p.find((x) => x.type === 'hour')!.value * 60 + +p.find((x) => x.type === 'minute')!.value; };
+const blocks = live.map((a) => {
+  const s = Math.max(0, Math.round((minuteOf(new Date(a.starts_at)) - openM) / 15));
+  const e = Math.min(cols, Math.round((minuteOf(new Date(a.ends_at)) - openM) / 15));
+  return { a, col: s + 2, span: Math.max(1, e - s), rows: a.spot_list as number[] };
+}).filter((b) => b.span > 0 && b.col - 2 < cols);
+const hourMarks = Array.from({ length: cols }, (_, i) => { const m = openM + i * 15; return m % 60 === 0 ? `${((Math.floor(m / 60) + 11) % 12) + 1}${m < 720 ? 'a' : 'p'}` : ''; });
+const statusTone: Record<string, string> = { booked: 'bg-white', checked_in: 'bg-[#e9f3fb]', completed: 'bg-[#e8f5ee]', no_show: 'bg-[#fdf0e6]', cancelled: 'bg-[#f3eef0] opacity-60' };
+const statusLabel: Record<string, string> = { booked: 'Booked', checked_in: 'Here', completed: 'Done', no_show: 'Missed', cancelled: 'Cancelled' };
+const payLabel: Record<string, string> = { free: 'Free', single: 'Single', plan: 'Plan', maintenance: 'Member' };
+---
+<StudioShell title={fmtDay(studioInstant(day, 720))}>
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-mute">{day === today ? 'Today' : day < today ? 'Past day' : 'Upcoming'} · {weekCount} visits booked in the next 7 days</p>
+      <h1 class="font-display text-3xl font-extrabold wide">{fmtDay(studioInstant(day, 720))}</h1>
+    </div>
+    <div class="flex items-center gap-2">
+      <a class="btn border border-line bg-white" href={`/studio?d=${addDays(day, -1)}`} aria-label="Previous day">←</a>
+      <a class="btn border border-line bg-white" href="/studio">Today</a>
+      <a class="btn border border-line bg-white" href={`/studio?d=${addDays(day, 1)}`} aria-label="Next day">→</a>
+      <form method="get" class="flex"><input class="field" type="date" name="d" value={day} onchange="this.form.submit()" aria-label="Go to date" /></form>
+    </div>
+  </div>
+
+  {flash && <p class="mt-4 rounded-2xl bg-[#e8f5ee] p-3 text-[#174d31]" role="status">{flash}</p>}
+  {error && <p class="mt-4 rounded-2xl bg-[#fde8ea] p-3 text-red-deep" role="alert">{error}</p>}
+  {closure && <p class="mt-4 rounded-2xl bg-[#fdf0e6] p-3">Closed: {closure.reason || 'studio closure'}</p>}
+  {!hours?.opens && !closure && <p class="mt-4 rounded-2xl bg-[#fdf0e6] p-3">The studio is normally closed on this day.</p>}
+
+  <section class="mt-6 overflow-x-auto rounded-3xl bg-white p-4" aria-label="Machine lanes">
+    <div class="lanes" style={`--cols:${cols}`}>
+      <div></div>
+      {hourMarks.map((h) => <div class="text-[13px] text-mute border-l border-line pl-1">{h}</div>)}
+      <div class="lane-label" style="grid-row:2">invisa-RED · client 1</div>
+      <div class="lane-label" style="grid-row:3">invisa-RED · client 2</div>
+      {Array.from({ length: cols }, (_, i) => <div class="lane-bg" style={`grid-row:2/4;grid-column:${i + 2}`}></div>)}
+      {blocks.map((b) => {
+        const r1 = Math.min(...b.rows) + 1, r2 = Math.max(...b.rows) + 2;
+        const tone = b.a.service_id === 'assessment' ? 'blk-c' : b.rows.length === 2 ? 'blk-f' : 'blk-s';
+        return <a href={`#a-${b.a.id}`} class={`blk ${tone}`} style={`grid-row:${r1}/${r2};grid-column:${b.col}/span ${b.span}`} title={`${b.a.client_name} · ${b.a.service_name}`}>{b.a.client_name.split(' ')[0]} · {b.a.service_id === 'assessment' ? 'assessment' : b.rows.length === 2 ? 'full body' : 'targeted'}</a>;
+      })}
+    </div>
+    <p class="mt-3 text-[13px] text-mute">Red: targeted session · dark red: full body (whole machine) · blue: assessment and demo</p>
+  </section>
+
+  <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+    <section class="rounded-3xl bg-white p-5">
+      <h2 class="font-display text-xl font-extrabold">Visits</h2>
+      {appts.length === 0 && <p class="mt-3 text-mute">No visits on this day yet.</p>}
+      <ul class="mt-2 divide-y divide-line">
+        {appts.map((a) => (
+          <li id={`a-${a.id}`} class={`grid gap-3 rounded-xl px-2 py-4 md:grid-cols-[6rem_minmax(0,1fr)_auto] md:items-center ${statusTone[a.status]}`}>
+            <span class="font-display text-xl font-extrabold whitespace-nowrap">{fmtTime(new Date(a.starts_at))}</span>
+            <span>
+              <span class="block font-semibold">{a.client_name} <span class="font-normal text-mute">· {statusLabel[a.status]}</span></span>
+              <span class="block text-[15px] text-mute">{a.service_name} · {payLabel[a.pay_type]} · <a class="underline" href={`tel:${a.phone}`}>{prettyPhone(a.phone)}</a>{a.sms_consent_at ? '' : ' · no texts'}</span>
+              {a.goal && <span class="block text-[15px]">Goal: {a.goal}</span>}
+            </span>
+            {a.status !== 'cancelled' && (
+              <form method="post" class="flex flex-wrap gap-2">
+                <input type="hidden" name="id" value={a.id} />
+                {a.status === 'booked' && <button class="sbtn" name="action" value="checked_in">Check in</button>}
+                {(a.status === 'booked' || a.status === 'checked_in') && <button class="sbtn" name="action" value="completed">Done</button>}
+                {a.status === 'booked' && <button class="sbtn" name="action" value="no_show">Missed</button>}
+                {a.status !== 'booked' && <button class="sbtn" name="action" value="booked">Undo</button>}
+                {(a.status === 'booked' || a.status === 'checked_in') && <button class="sbtn text-red-deep" name="action" value="cancel">Cancel</button>}
+              </form>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section class="rounded-3xl bg-white p-5">
+      <h2 class="font-display text-xl font-extrabold">New booking</h2>
+      <form method="post" class="mt-3 grid gap-3 sm:grid-cols-2">
+        <input type="hidden" name="action" value="book" />
+        <label class="block text-[15px] font-medium sm:col-span-2">Visit
+          <select class="field mt-1" name="service">{services.map((s) => <option value={s.id}>{s.name} · {s.duration_min} min · {money(s.price_cents)}</option>)}</select>
+        </label>
+        <label class="block text-[15px] font-medium">Date<input class="field mt-1" type="date" name="date" value={day} required /></label>
+        <label class="block text-[15px] font-medium">Time<input class="field mt-1" type="time" name="time" step="900" min="06:00" max="20:00" required /></label>
+        <label class="block text-[15px] font-medium">Name<input class="field mt-1" name="name" required /></label>
+        <label class="block text-[15px] font-medium">Mobile<input class="field mt-1" name="phone" type="tel" required /></label>
+        <label class="block text-[15px] font-medium sm:col-span-2">Email<input class="field mt-1" name="email" type="email" /></label>
+        <label class="block text-[15px] font-medium">Paying
+          <select class="field mt-1" name="payType"><option value="single">Single session</option><option value="plan">Plan</option><option value="maintenance">Maintenance</option></select>
+        </label>
+        <label class="block text-[15px] font-medium">Goal<input class="field mt-1" name="goal" /></label>
+        <label class="flex items-start gap-2 text-[15px] sm:col-span-2"><input type="checkbox" name="sms" class="mt-1 h-5 w-5 accent-[#e0262f]" /> Client agreed to text reminders</label>
+        <label class="flex items-start gap-2 text-[15px] sm:col-span-2"><input type="checkbox" name="notify" checked class="mt-1 h-5 w-5 accent-[#e0262f]" /> Send confirmation now</label>
+        {staff.role !== 'staff' && <label class="flex items-start gap-2 text-[15px] sm:col-span-2"><input type="checkbox" name="override" class="mt-1 h-5 w-5 accent-[#e0262f]" /> Allow outside normal hours</label>}
+        <button class="btn btn-red sm:col-span-2" type="submit">Book</button>
+      </form>
+    </section>
+  </div>
+</StudioShell>
+
+<style>
+  .lanes { display: grid; grid-template-columns: 11rem repeat(var(--cols), minmax(1.6rem, 1fr)); grid-template-rows: auto 3.2rem 3.2rem; gap: 4px 0; min-width: 900px; }
+  .lane-label { grid-column: 1; align-self: center; font-weight: 600; font-size: 14px; padding-right: .5rem; }
+  .lane-bg { border-left: 1px solid var(--color-line); background: color-mix(in srgb, var(--color-blush) 70%, white); }
+  .blk { z-index: 1; margin: 2px; border-radius: .6rem; padding: .35rem .5rem; font-size: 13px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-left: 4px solid; }
+  .blk-s { background: #fde3e5; border-color: var(--color-red); }
+  .blk-f { background: #f6c9cd; border-color: var(--color-red-deep); }
+  .blk-c { background: #e2f0fa; border-color: var(--color-sky-deep); }
+  .sbtn { min-height: 44px; padding: 0 .9rem; border-radius: 999px; border: 1px solid var(--color-line); background: #fff; font-weight: 600; font-size: 14px; }
+  .sbtn:hover { border-color: var(--color-ink); }
+</style>

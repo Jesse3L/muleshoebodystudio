@@ -1,0 +1,69 @@
+---
+// Signature interaction: drag through the spectrum and watch light travel into the skin.
+// Illustration only, not to scale.
+---
+<div class="light-depth grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-center" data-ld>
+  <div>
+    <div class="flex flex-wrap gap-2" role="group" aria-label="invisa-RED wavelengths">
+      <button type="button" class="ld-preset btn bg-white/10 text-white" data-wl="680">Red · 680 nm</button>
+      <button type="button" class="ld-preset btn bg-white/10 text-white" data-wl="980">Near-infrared · 980 nm</button>
+    </div>
+    <label class="mt-6 block text-[15px] text-[#f0d4dc]" for="ld-range">Wavelength: <output class="font-semibold text-white" data-ld-out>680 nm</output></label>
+    <input id="ld-range" type="range" min="600" max="1000" step="10" value="680" class="mt-2 w-full accent-[#e0262f]" style="height:36px" />
+    <p class="mt-4 min-h-[5.5rem] text-[17px] leading-relaxed text-[#f6e3e8]" data-ld-text></p>
+    <p class="mt-2 text-sm text-[#cfa9b5]">Illustration, not to scale. The invisa-RED uses both wavelengths at once.</p>
+  </div>
+  <div class="relative min-h-[320px] overflow-hidden rounded-3xl ring-1 ring-white/10 sm:min-h-[380px]"><svg class="absolute inset-0 h-full w-full" data-ld-svg role="img" aria-label="Cross-section of skin showing how deep red and near-infrared light reach"></svg></div>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-ld]').forEach((root) => {
+    const svg = root.querySelector<SVGSVGElement>('[data-ld-svg]')!;
+    const range = root.querySelector<HTMLInputElement>('input[type=range]')!;
+    const out = root.querySelector<HTMLOutputElement>('[data-ld-out]')!;
+    const text = root.querySelector<HTMLElement>('[data-ld-text]')!;
+    const layers: [string, number, string][] = [
+      ['Outer skin', 0.08, '#f2c6b6'],
+      ['Dermis: collagen is made here', 0.27, '#e8a596'],
+      ['Fat layer: the treatment target', 0.4, '#f5dca4'],
+      ['Muscle', 0.25, '#b65959'],
+    ];
+    const draw = () => {
+      const W = svg.clientWidth, H = svg.clientHeight;
+      if (!W) return;
+      const v = +range.value, vis = v < 700;
+      out.textContent = `${v} nm ${vis ? '(visible red)' : '(near-infrared, invisible)'}`;
+      text.textContent = v < 640
+        ? 'Shorter red light is mostly absorbed near the surface, in the outer skin and upper dermis.'
+        : v < 760
+          ? 'Red light around 680 nm reaches the dermis, where skin cells make collagen, and the top of the fat layer.'
+          : 'Near-infrared around 980 nm travels deeper, through the skin into the fat layer, and warms the area. That warmth is what you feel during a session.';
+      let y = 0, s = '';
+      const fs = W < 420 ? 13 : 14;
+      for (const [name, frac, col] of layers) {
+        const h = frac * H;
+        s += `<rect x="0" y="${y}" width="${W}" height="${h}" fill="${col}"/>`;
+        s += `<text x="${W - 12}" y="${y + Math.min(h - 8, 24)}" text-anchor="end" font-size="${fs}" font-weight="600" fill="#2a1022" style="paint-order:stroke;stroke:${col};stroke-width:4px;font-family:inherit">${name}</text>`;
+        y += h;
+      }
+      const depth = H * (0.12 + 0.78 * ((v - 600) / 400));
+      const bx = W * 0.3, bw = Math.max(40, W * 0.14);
+      const col = vis ? '#ff1e2d' : '#8a3df0';
+      s += `<defs><linearGradient id="ldb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".95"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`;
+      for (const dx of [-1, 0, 1]) {
+        const x = bx + dx * bw * 0.9;
+        s += `<path d="M${x - bw / 3} 0 L${x + bw / 3} 0 L${x + bw * 0.65} ${depth} L${x - bw * 0.65} ${depth} Z" fill="url(#ldb)" opacity="${dx ? 0.45 : 0.9}"${vis ? '' : ` stroke="${col}" stroke-dasharray="5 5"`}/>`;
+      }
+      s += `<circle cx="${bx}" cy="${Math.min(depth, H - 8)}" r="6" fill="${col}" stroke="#fff" stroke-width="2"/>`;
+      svg.innerHTML = s;
+      root.querySelectorAll<HTMLButtonElement>('.ld-preset').forEach((b) => b.setAttribute('aria-pressed', String(Math.abs(+b.dataset.wl! - v) < 25)));
+    };
+    range.addEventListener('input', draw);
+    root.querySelectorAll<HTMLButtonElement>('.ld-preset').forEach((b) => b.addEventListener('click', () => { range.value = b.dataset.wl!; draw(); }));
+    new ResizeObserver(draw).observe(svg);
+  });
+</script>
+
+<style>
+  .ld-preset[aria-pressed='true'] { background: var(--color-red); }
+</style>

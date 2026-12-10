@@ -1,0 +1,187 @@
+import { q, tx } from './db';
+import { daySlots, pickSpots, type Busy, type Hours } from './slots';
+import { addDays, studioDate, studioInstant, weekday, isDate } from './time';
+
+export const BOOKING_WINDOW_DAYS = 45;
+export const PUBLIC_NOTICE_MIN = 60;
+export const SMS_CONSENT_TEXT =
+  'Yes, text me appointment confirmations and reminders from Muleshoe Body Studio. Msg frequency varies, about 3 per visit. Msg & data rates may apply. Reply STOP to opt out, HELP for help.';
+
+export interface Service {
+  id: string; name: string; name_es: string | null; description: string;
+  duration_min: number; spots: number; price_cents: number; public: boolean; active: boolean; sort: number;
+}
+
+export async function listServices(publicOnly = true): Promise<Service[]> {
+  return q<Service>(
+    `select * from services where active ${publicOnly ? 'and public' : ''} order by sort, name`,
+  );
+}
+
+export async function getService(id: string) {
+  return (await q<Service>('select * from services where id = $1 and active', [id]))[0] ?? null;
+}
+
+async function loadHours(): Promise<Record<number, Hours>> {
+  const rows = await q<{ weekday: number; opens: string | null; closes: string | null }>('select * from business_hours');
+  return Object.fromEntries(rows.map((r) => [r.weekday, { opens: r.opens, closes: r.closes }]));
+}
+
+async function loadBusy(from: Date, to: Date, excludeAppointment?: string): Promise<Busy[]> {
+  const rows = await q<{ spot: number; s: Date; e: Date }>(
+    `select spot, lower(during) s, upper(during) e from appointment_spots
+     where active and during && tstzrange($1, $2) and ($3::uuid is null or appointment_id <> $3::uuid)`,
+    [from, to, excludeAppointment ?? null],
+  );
+  return rows.map((r) => ({ spot: r.spot, start: new Date(r.s), end: new Date(r.e) }));
+}
+
+/** Open times per day for a service, from `from` for `days` days. */
+export async function availability(service: Service, from: string, days: number, opts: { noticeMin?: number } = {}) {
+  const hours = await loadHours();
+  const to = addDays(from, days);
+  const closed = new Set(
+    (await q<{ day: string }>(`select to_char(day,'YYYY-MM-DD') as day from closures where day >= $1 and day < $2`, [from, to])).map((r) => r.day),
+  );
+  const busy = await loadBusy(studioInstant(from, 0), studioInstant(to, 0));
+  const now = new Date();
+  const out: { date: string; times: string[] }[] = [];
+  for (let i = 0; i < days; i++) {
+    const date = addDays(from, i);
+    const slots = daySlots({
+      date, hours: hours[weekday(date)], closed: closed.has(date), service, busy, now,
+      noticeMin: opts.noticeMin ?? PUBLIC_NOTICE_MIN,
+    });
+    if (hours[weekday(date)]?.opens && !closed.has(date)) out.push({ date, times: slots.map((s) => s.toISOString()) });
+  }
+  return out;
+}
+
+export class BookingError extends Error {
+  constructor(public code: 'slot_taken' | 'invalid' | 'closed' | 'too_many', message: string) { super(message); }
+}
+
+export interface NewBooking {
+  serviceId: string; start: Date; name: string; phone: string; email: string | null;
+  smsConsent: boolean; payType: 'free' | 'single' | 'plan' | 'maintenance'; goal: string;
+  source: 'web' | 'studio'; staffId?: string | null; language?: 'en' | 'es';
+  /** staff may book outside hours / with no notice */
+  override?: boolean;
+}
+
+export async function createBooking(b: NewBooking) {
+  const service = await getService(b.serviceId);
+  if (!service) throw new BookingError('invalid', 'That service is not available.');
+  if (b.source === 'web' && !service.public) throw new BookingError('invalid', 'That service is not available.');
+  const start = b.start;
+  const end = new Date(start.getTime() + service.duration_min * 60_000);
+  const date = studioDate(start);
+
+  if (!b.override) {
+    const days = await availability(service, date, 1, { noticeMin: b.source === 'web' ? PUBLIC_NOTICE_MIN : 0 });
+    const ok = days[0]?.times.includes(start.toISOString());
+    if (!ok) throw new BookingError('slot_taken', 'That time is no longer open. Please pick another.');
+    if (date > addDays(studioDate(new Date()), BOOKING_WINDOW_DAYS)) throw new BookingError('closed', 'That date is too far out to book online.');
+  }
+
+  try {
+    return await tx(async (c) => {
+      const client = (await c.query(
+        `insert into clients (name, phone, email, sms_consent_at, sms_consent_text, language)
+         values ($1, $2, $3, case when $4 then now() end, case when $4 then $5 end, $6)
+         on conflict (phone) do update set
+           name = case when $7 = 'studio' then excluded.name else clients.name end,
+           email = coalesce(excluded.email, clients.email),
+           sms_consent_at = case when $4 then now() else clients.sms_consent_at end,
+           sms_consent_text = case when $4 then $5 else clients.sms_consent_text end
+         returning *`,
+        [b.name, b.phone, b.email, b.smsConsent, SMS_CONSENT_TEXT, b.language ?? 'en', b.source],
+      )).rows[0];
+
+      if (b.source === 'web') {
+        const open = (await c.query(
+          `select count(*)::int n from appointments where client_id = $1 and status = 'booked' and starts_at > now()`, [client.id],
+        )).rows[0].n;
+        if (open >= 4) throw new BookingError('too_many', 'You already have 4 upcoming visits. Call the studio to book more.');
+      }
+
+      // Lock the spot rows for this window so two bookings can't pick the same spot at once;
+      // the exclusion constraint is the final guard.
+      await c.query('select pg_advisory_xact_lock(42)');
+      const busyRows = (await c.query(
+        `select spot, lower(during) s, upper(during) e from appointment_spots where active and during && tstzrange($1,$2)`, [start, end],
+      )).rows.map((r: any) => ({ spot: r.spot, start: new Date(r.s), end: new Date(r.e) }));
+      const spots = pickSpots(busyRows, start, end, service.spots);
+      if (!spots) throw new BookingError('slot_taken', 'That time is no longer open. Please pick another.');
+
+      const appt = (await c.query(
+        `insert into appointments (client_id, service_id, starts_at, ends_at, pay_type, goal, source, created_by)
+         values ($1,$2,$3,$4,$5,$6,$7,$8) returning *`,
+        [client.id, service.id, start, end, service.price_cents === 0 ? 'free' : b.payType, b.goal, b.source, b.staffId ?? null],
+      )).rows[0];
+      for (const spot of spots) {
+        await c.query(`insert into appointment_spots (appointment_id, spot, during) values ($1,$2,tstzrange($3,$4))`, [appt.id, spot, start, end]);
+      }
+      await scheduleReminders(c, appt.id, start, !!client.sms_consent_at && !client.sms_opted_out_at, !!client.email);
+      return { appointment: appt, client, service, spots };
+    });
+  } catch (e: any) {
+    if (e?.code === '23P01') throw new BookingError('slot_taken', 'That time was just taken. Please pick another.');
+    throw e;
+  }
+}
+
+/** Reminder plan: 48h email, 24h text, 2h text. Ones already in the past are skipped. */
+export async function scheduleReminders(c: { query: (...a: any[]) => Promise<any> }, apptId: string, start: Date, sms: boolean, email: boolean) {
+  const plan: [string, 'sms' | 'email', number][] = [];
+  if (email) plan.push(['reminder_48h_email', 'email', 48]);
+  if (sms) plan.push(['reminder_24h_sms', 'sms', 24], ['reminder_2h_sms', 'sms', 2]);
+  else if (email) plan.push(['reminder_24h_email', 'email', 24]);
+  const now = Date.now();
+  for (const [kind, channel, hours] of plan) {
+    const at = new Date(start.getTime() - hours * 3600_000);
+    if (at.getTime() <= now + 5 * 60_000) continue;
+    await c.query(
+      `insert into scheduled_messages (appointment_id, kind, channel, send_at) values ($1,$2,$3,$4)
+       on conflict (appointment_id, kind) do update set send_at = excluded.send_at, status = 'pending', attempts = 0`,
+      [apptId, kind, channel, at],
+    );
+  }
+}
+
+export async function cancelAppointment(id: string, by: { staffId?: string | null }) {
+  return tx(async (c) => {
+    const appt = (await c.query(
+      `update appointments set status = 'cancelled', cancelled_at = now()
+       where id = $1 and status in ('booked','checked_in') returning *`, [id],
+    )).rows[0];
+    if (!appt) return null;
+    await c.query('update appointment_spots set active = false where appointment_id = $1', [id]);
+    await c.query(`update scheduled_messages set status = 'skipped' where appointment_id = $1 and status = 'pending'`, [id]);
+    if (by.staffId) await c.query(`insert into audit_log (staff_id, action, detail) values ($1,'cancel',$2)`, [by.staffId, { appointment: id }]);
+    return appt;
+  });
+}
+
+export async function setStatus(id: string, status: 'booked' | 'checked_in' | 'completed' | 'no_show', staffId: string) {
+  await tx(async (c) => {
+    const appt = (await c.query(`update appointments set status = $2 where id = $1 and status <> 'cancelled' returning id`, [id, status])).rows[0];
+    if (!appt) return;
+    // a finished or missed visit frees nothing (its time has passed), but stop any reminders still queued
+    if (status === 'completed' || status === 'no_show') {
+      await c.query(`update scheduled_messages set status = 'skipped' where appointment_id = $1 and status = 'pending'`, [id]);
+    }
+    await c.query(`insert into audit_log (staff_id, action, detail) values ($1,'status',$2)`, [staffId, { appointment: id, status }]);
+  });
+}
+
+export async function findByToken(token: string) {
+  if (!/^[a-f0-9]{36}$/.test(token)) return null;
+  return (await q(
+    `select a.*, c.name client_name, c.phone, c.email, s.name service_name, s.name_es service_name_es, s.duration_min
+     from appointments a join clients c on c.id = a.client_id join services s on s.id = a.service_id
+     where a.manage_token = $1`, [token],
+  ))[0] ?? null;
+}
+
+export { isDate };

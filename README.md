@@ -1,23 +1,53 @@
 # Muleshoe Body Studio
 
-Live at https://muleshoebodystudio.com — landing page for Muleshoe Body Studio — invisa-RED™ red light laser treatments for weight loss, body contouring, cellulite and skin tightening in Muleshoe, TX.
+Live at https://muleshoebodystudio.com. Website, booking system and staff dashboard for Muleshoe Body Studio: invisa-RED red light treatments in Muleshoe, TX.
 
-Stack: Astro 7 · Tailwind CSS 4 · static output, ready for Vercel.
+Stack: Astro 7 (server routes on Vercel) · Tailwind CSS 4 · Postgres (Neon) · Resend email · Twilio SMS · Vercel Cron.
 
-## Run it
+## Run it locally
 
 ```bash
 npm install
-npm run dev      # http://localhost:4321
-npm run build    # outputs to dist/
+cp .env.example .env          # fill in DATABASE_URL at minimum
+npm run db:migrate            # creates tables, hours and services
+npm run staff:create -- you@example.com "Your Name" owner "a-long-password"
+npm run dev                   # http://localhost:4321
+npm test                      # slot logic tests
 ```
 
-## Setup checklist
+Without `RESEND_API_KEY` or Twilio keys, messages are logged as `skipped` in `message_log` instead of sent, so you can test booking safely.
 
-1. **Business details**: phone, address, hours and service-area towns all live in `src/site.ts`. Change them there and they update everywhere, schema markup included.
-2. **Booking webhook**: the form POSTs JSON to `PUBLIC_BOOKING_WEBHOOK`. Create a Make (or Zapier/n8n) custom webhook, then add the URL in Vercel → Settings → Environment Variables and redeploy. Payload fields: `booking_type`, `name`, `phone`, `email`, `preferred_day`, `preferred_time`, `goal`, `message`, `source`, `submitted_at`. Bot submissions (honeypot `company` filled) are dropped client-side. If the webhook is missing or fails, the visitor is asked to call instead.
-3. **Domain**: after you buy it, add it in Vercel. If it isn't `muleshoebodystudio.com`, update `site` in `astro.config.mjs`, `url` in `src/site.ts`, and `public/robots.txt`.
-4. **Google Business Profile**: create one for "Muleshoe Body Studio" using the same name, address and phone as `src/site.ts`. For a town this size, local rankings depend on it more than on anything else.
+## What's where
+
+| Area | Path |
+|---|---|
+| Public pages (home, how it works, treatments, science, safety, plans, FAQ, find us) | `src/pages/` |
+| Booking flow | `src/pages/book.astro` → `/api/availability`, `/api/book` |
+| Client's visit page (view or cancel) | `src/pages/visit/[token].astro` |
+| Staff dashboard (day view, clients, setup) | `src/pages/studio/` (login at `/studio/login`) |
+| Slot math (pure, tested) | `src/lib/slots.ts`, `tests/slots.test.ts` |
+| Booking, cancel, reminders | `src/lib/booking.ts`, `src/lib/reminders.ts` |
+| Email and text sending | `src/lib/notify.ts` |
+| Database schema | `db/migrations/001_init.sql` |
+| Business details and prices | `src/site.ts` |
+| Treatment and FAQ copy | `src/content/` |
+
+### How the machine schedule works
+
+The studio has one invisa-RED with two client spots. A targeted session or assessment takes one spot; a full-body session takes both. Every booking writes rows to `appointment_spots`, and a Postgres exclusion constraint makes it impossible for two active bookings to overlap on the same spot, even if two people tap "book" at the same second. Hours, closures and services are edited in **Studio → Setup**.
+
+### Reminders
+
+On booking, the client gets an email confirmation (with a calendar file) and, if they agreed to texts, a text. Reminders are queued in `scheduled_messages`: email 48 hours before, text 24 hours and 2 hours before (or a 24-hour email if they didn't opt in to texts). Vercel Cron calls `/api/cron/reminders` every 15 minutes with `Authorization: Bearer $CRON_SECRET`. Texts and emails never include health details. Replying STOP is honored automatically.
+
+## Going live checklist
+
+1. **Database**: Vercel → Storage → create a Neon Postgres database and connect it to this project (sets `DATABASE_URL`). Run `npm run db:migrate` against it once.
+2. **Logins**: `npm run staff:create` for Jesse (owner) and Mindy (staff or manager).
+3. **Env vars** in Vercel: `SITE_URL=https://muleshoebodystudio.com`, `CRON_SECRET` (any long random string), `STUDIO_NOTIFY_EMAIL`.
+4. **Email**: verify muleshoebodystudio.com in Resend, then set `RESEND_API_KEY`, `EMAIL_FROM` and `EMAIL_REPLY_TO`.
+5. **Texts**: buy a Twilio number, finish A2P 10DLC registration (takes days to a couple of weeks), then set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_MESSAGING_SERVICE_SID` (or `TWILIO_FROM`).
+6. **Cron**: the 15-minute schedule in `vercel.json` needs a Vercel Pro plan. On Hobby, change it to once a day or reminders will be late.
 
 ## Keyword targeting
 
