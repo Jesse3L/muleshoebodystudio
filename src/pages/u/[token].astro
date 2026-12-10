@@ -1,0 +1,32 @@
+---
+import Base from '../../layouts/Base.astro';
+import { q, dbConfigured } from '../../lib/db';
+
+export const prerender = false;
+const token = Astro.params.token ?? '';
+const valid = /^[a-f0-9]{32}$/.test(token) && dbConfigured();
+let done = false, found = false;
+if (valid) {
+  found = (await q('select 1 from clients where token = $1', [token])).length > 0;
+  if (found && Astro.request.method === 'POST') {
+    await q(`update clients set email_opted_out_at = now() where token = $1`, [token]);
+    done = true;
+  }
+}
+if (!found) Astro.response.status = 404;
+---
+<Base title="Email preferences | Muleshoe Body Studio" description="Email preferences" overlay={false} noindex>
+  <main class="bg-blush">
+    <div class="mx-auto max-w-xl px-4 py-14">
+      <div class="rounded-3xl bg-white p-8">
+        {!found ? <h1 class="font-display text-3xl font-extrabold">That link isn't valid</h1>
+        : done ? (<><h1 class="font-display text-3xl font-extrabold">You're unsubscribed</h1><p class="mt-3 text-mute">You won't get follow-up emails from us. You'll still get confirmations and reminders for visits you book.</p></>)
+        : (<>
+            <h1 class="font-display text-3xl font-extrabold">Unsubscribe from follow-up emails?</h1>
+            <p class="mt-3 text-mute">You'll still get confirmations and reminders for visits you book.</p>
+            <form method="post" class="mt-6"><button class="btn btn-red" type="submit">Unsubscribe</button></form>
+          </>)}
+      </div>
+    </div>
+  </main>
+</Base>

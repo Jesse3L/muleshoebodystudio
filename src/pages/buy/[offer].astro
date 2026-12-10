@@ -1,0 +1,68 @@
+---
+import Base from '../../layouts/Base.astro';
+import { dbConfigured } from '../../lib/db';
+import { getOffer } from '../../lib/plans';
+import { checkoutUrl, createPendingPlan, PayError, stripeConfigured } from '../../lib/stripe';
+import { cleanTouch, upsertClient } from '../../lib/clients';
+import { allow, clientIp } from '../../lib/rate';
+import { cleanText, isEmail, money, normalizePhone } from '../../lib/validate';
+import { SMS_CONSENT_TEXT } from '../../lib/booking';
+import { site } from '../../site';
+
+export const prerender = false;
+const offer = dbConfigured() ? await getOffer(Astro.params.offer ?? '') : null;
+const ok = !!offer && offer.public && offer.kind !== 'single';
+let error = '';
+const v = { name: '', phone: '', email: '' };
+if (ok && Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  v.name = cleanText(f.get('name'), 80); v.phone = cleanText(f.get('phone'), 30); v.email = cleanText(f.get('email'), 200).toLowerCase();
+  const phone = normalizePhone(v.phone);
+  if (f.get('company')) error = 'Please call the studio.';
+  else if (v.name.length < 2 || !phone || !isEmail(v.email)) error = 'Please enter your name, a 10-digit mobile number and your email (for your receipt).';
+  else if (!stripeConfigured()) error = 'Online checkout is not switched on yet. Please call the studio.';
+  else if (!(await allow('buy:' + clientIp(Astro.request), 8, 60))) error = 'Too many attempts. Please call the studio.';
+  else {
+    try {
+      let touch: Record<string, string> = {};
+      try { touch = cleanTouch(JSON.parse(String(f.get('touch') ?? '{}'))); } catch {}
+      const client = await upsertClient({ name: v.name, phone, email: v.email, smsConsent: f.get('sms') === 'on', source: 'web', touch });
+      const plan = await createPendingPlan({ clientId: client.id, offer: offer!, source: 'web' });
+      return Astro.redirect(await checkoutUrl(plan.pay_token), 303);
+    } catch (e: any) {
+      error = e instanceof PayError ? e.message : 'We could not open checkout right now. Please try again, or call the studio.';
+      if (!(e instanceof PayError)) console.error(e);
+    }
+  }
+}
+if (!ok) Astro.response.status = 404;
+const price = offer ? `${money(offer.price_cents)}${offer.kind === 'subscription' ? ' a month' : ''}` : '';
+---
+<Base title={offer ? `${offer.name} | Muleshoe Body Studio` : 'Not found'} description="Buy a plan online at Muleshoe Body Studio." overlay={false} noindex>
+  <main class="bg-blush">
+    <div class="mx-auto max-w-xl px-4 py-14">
+      {!ok ? (
+        <div class="rounded-3xl bg-white p-8"><h1 class="font-display text-3xl font-extrabold">That plan isn't available online</h1><p class="mt-3"><a class="text-red-deep underline" href="/plans">See plans</a> or call <a class="text-red-deep underline" href={site.phoneHref}>{site.phone}</a>.</p></div>
+      ) : (
+        <div class="overflow-hidden rounded-3xl bg-white">
+          <div class="dusk px-7 py-6"><p class="text-[#ffb3b8]">Buy online</p><h1 class="mt-1 font-display text-3xl font-extrabold wide">{offer!.name}</h1><p class="mt-1 text-xl">{price}</p></div>
+          <form method="post" class="space-y-4 p-7">
+            {error && <p class="rounded-2xl bg-[#fde8ea] p-4 text-red-deep" role="alert">{error}</p>}
+            <p class="text-mute">{offer!.kind === 'package' ? `${offer!.sessions} sessions. Book them online any time after you pay.` : `Billed monthly${offer!.sessions_per_month ? `, includes ${offer!.sessions_per_month} sessions a month` : ''}. Cancel any time before your next billing date.`}
+              {offer!.kind === 'package' && ' Pay by card, or choose Affirm or Klarna at checkout to pay over time where offered.'}</p>
+            <p class="rounded-2xl bg-blush p-4 text-[15px]">New to the studio? Most people start with a <a class="text-red-deep underline" href="/book">free assessment</a> first.</p>
+            <label class="block font-medium">First and last name<input class="field mt-1.5" name="name" autocomplete="name" value={v.name} required /></label>
+            <label class="block font-medium">Mobile number<input class="field mt-1.5" name="phone" type="tel" inputmode="tel" autocomplete="tel" value={v.phone} required /></label>
+            <label class="block font-medium">Email <span class="font-normal text-mute">(for your receipt)</span><input class="field mt-1.5" name="email" type="email" autocomplete="email" value={v.email} required /></label>
+            <label class="flex gap-3 text-[15px] leading-relaxed"><input type="checkbox" name="sms" class="mt-1 h-5 w-5 flex-none accent-[#e0262f]" checked /><span>{SMS_CONSENT_TEXT}</span></label>
+            <label class="hidden">Company<input name="company" tabindex="-1" autocomplete="off" /></label>
+            <input type="hidden" name="touch" id="touch" />
+            <button class="btn btn-red w-full" type="submit">Continue to secure checkout</button>
+            <p class="text-[14px] text-mute">Payments are processed by Stripe. Plans are non-refundable after your 6th visit, and the first visit is non-refundable. No missed-visit fees.</p>
+          </form>
+        </div>
+      )}
+    </div>
+  </main>
+  <script is:inline>(function(){var t=document.getElementById('touch');if(t&&window.mbsTouch)t.value=JSON.stringify(window.mbsTouch());})();</script>
+</Base>

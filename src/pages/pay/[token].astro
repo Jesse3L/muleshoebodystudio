@@ -1,0 +1,56 @@
+---
+import Base from '../../layouts/Base.astro';
+import { q, dbConfigured } from '../../lib/db';
+import { checkoutUrl, PayError, stripeConfigured } from '../../lib/stripe';
+import { money } from '../../lib/validate';
+import { site } from '../../site';
+
+export const prerender = false;
+const token = Astro.params.token ?? '';
+const valid = /^[a-f0-9]{32}$/.test(token);
+let plan = valid && dbConfigured()
+  ? (await q<any>(`select p.*, c.name client_name from client_plans p join clients c on c.id = p.client_id where p.pay_token = $1`, [token]))[0]
+  : null;
+let error = '';
+if (plan && Astro.request.method === 'POST') {
+  try {
+    return Astro.redirect(await checkoutUrl(token), 303);
+  } catch (e: any) {
+    error = e instanceof PayError ? e.message : 'We could not open checkout right now. Please try again in a minute, or call the studio.';
+    if (!(e instanceof PayError)) console.error(e);
+  }
+}
+if (!plan) Astro.response.status = 404;
+const paid = plan && ['active', 'completed'].includes(plan.status);
+const price = plan ? `${money(plan.amount_cents)}${plan.kind === 'subscription' ? ' a month' : ''}` : '';
+const cancelled = Astro.url.searchParams.get('cancelled');
+---
+<Base title="Secure payment | Muleshoe Body Studio" description="Pay securely for your plan at Muleshoe Body Studio." overlay={false} noindex>
+  <main class="bg-blush">
+    <div class="mx-auto max-w-xl px-4 py-14">
+      {!plan ? (
+        <div class="rounded-3xl bg-white p-8"><h1 class="font-display text-3xl font-extrabold">This payment link isn't valid</h1><p class="mt-3 text-mute">Call us at <a class="text-red-deep underline" href={site.phoneHref}>{site.phone}</a> and we'll send a new one.</p></div>
+      ) : (
+        <div class="overflow-hidden rounded-3xl bg-white">
+          <div class="dusk px-7 py-6"><p class="text-[#ffb3b8]">{paid ? 'Paid' : 'Secure payment'}</p><h1 class="mt-1 font-display text-3xl font-extrabold wide">{plan.name}</h1><p class="mt-1 text-xl">{price}</p></div>
+          <div class="p-7">
+            {error && <p class="mb-5 rounded-2xl bg-[#fde8ea] p-4 text-red-deep" role="alert">{error}</p>}
+            {cancelled && !paid && <p class="mb-5 rounded-2xl bg-[#fdf0e6] p-4">Checkout was closed before paying. You can try again any time.</p>}
+            {paid ? (
+              <><p>This is paid. Thank you, {plan.client_name.split(' ')[0]}!</p><a class="btn btn-red mt-6" href="/book">Book a session</a></>
+            ) : plan.status === 'pending' || plan.status === 'processing' ? (
+              <>
+                <p>For {plan.client_name}. {plan.kind === 'package' ? `${plan.sessions_total} sessions, paid once.` : plan.kind === 'subscription' ? 'Billed monthly until you cancel.' : 'One session.'}</p>
+                {plan.kind !== 'subscription' && <p class="mt-3 text-mute">Pay by card, or choose Affirm or Klarna at checkout to pay over time where offered.</p>}
+                {stripeConfigured() ? (
+                  <form method="post" class="mt-6"><button class="btn btn-red w-full sm:w-auto" type="submit">Continue to secure checkout</button></form>
+                ) : <p class="mt-6 text-mute">Online payment isn't switched on yet. Please pay at the studio.</p>}
+                <p class="mt-5 text-[14px] text-mute">Payments are processed by Stripe. Plans are non-refundable after your 6th visit, and the first visit is non-refundable.</p>
+              </>
+            ) : <p>This link is no longer active. Call <a class="text-red-deep underline" href={site.phoneHref}>{site.phone}</a>.</p>}
+          </div>
+        </div>
+      )}
+    </div>
+  </main>
+</Base>

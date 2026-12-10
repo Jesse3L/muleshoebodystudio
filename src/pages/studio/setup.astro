@@ -3,7 +3,10 @@ import StudioShell from '../../components/StudioShell.astro';
 import { q, tx } from '../../lib/db';
 import { hashPassword } from '../../lib/auth';
 import { isDate } from '../../lib/time';
-import { cleanText, isEmail } from '../../lib/validate';
+import { cleanText, isEmail, money } from '../../lib/validate';
+import { FOLLOWUPS, followupSettings } from '../../lib/outreach';
+import { stripeConfigured } from '../../lib/stripe';
+import { emailConfigured, smsConfigured } from '../../lib/notify';
 
 export const prerender = false;
 const staff = Astro.locals.staff!;
@@ -38,6 +41,22 @@ if (Astro.request.method === 'POST') {
       if (!id) throw new Error('Give the service a name.');
       await q(`insert into services (id, name, duration_min, spots, price_cents, public, sort) values ($1,$2,30,1,0,false,99)`, [id, name]);
       flash = `Added "${name}". Set its length and price below, then make it public.`;
+    } else if (action === 'offer') {
+      const id = String(f.get('id'));
+      const price = Math.round(Number(f.get('price')) * 100);
+      const sessions = f.get('sessions') ? Number(f.get('sessions')) : null;
+      const perMonth = f.get('per_month') ? Number(f.get('per_month')) : null;
+      if (!(price >= 100)) throw new Error('Enter a price of at least $1.');
+      if (sessions !== null && !(sessions >= 1 && sessions <= 200)) throw new Error('Sessions must be between 1 and 200.');
+      if (perMonth !== null && !(perMonth >= 1 && perMonth <= 31)) throw new Error('Sessions a month must be between 1 and 31, or blank for no limit.');
+      await q(`update offers set name = $2, price_cents = $3, sessions = case when kind = 'package' then coalesce($4, sessions) else sessions end,
+               sessions_per_month = case when kind = 'subscription' then $5 else sessions_per_month end, public = $6, active = $7 where id = $1`,
+        [id, cleanText(f.get('name'), 80), price, sessions, perMonth, f.get('public') === 'on', f.get('active') === 'on']);
+      flash = 'Saved. New prices apply to new purchases; anyone who already bought keeps what they paid for.';
+    } else if (action === 'followups') {
+      const v = Object.fromEntries(Object.keys(FOLLOWUPS).map((k) => [k, f.get(k) === 'on']));
+      await q(`insert into settings (key, value) values ('followups', $1) on conflict (key) do update set value = excluded.value`, [v]);
+      flash = 'Follow-up settings saved.';
     } else if (action === 'closure') {
       const day = String(f.get('day'));
       if (!isDate(day)) throw new Error('Pick a date.');
@@ -68,6 +87,13 @@ const hours = await q<any>('select weekday, to_char(opens, \'HH24:MI\') opens, t
 const services = await q<any>('select * from services order by sort, name');
 const closures = await q<any>(`select id, to_char(day, 'YYYY-MM-DD') as day, reason from closures where day >= current_date order by day`);
 const team = await q<any>('select id, name, email, role, active from staff order by active desc, name');
+const offers = await q<any>('select * from offers order by sort');
+const fu = await followupSettings();
+const status = [
+  ['Card payments (Stripe)', stripeConfigured() && !!process.env.STRIPE_WEBHOOK_SECRET],
+  ['Email', emailConfigured()],
+  ['Text messages (Twilio)', smsConfigured()],
+] as const;
 ---
 <StudioShell title="Setup">
   <h1 class="font-display text-3xl font-extrabold wide">Setup</h1>
@@ -134,6 +160,46 @@ const team = await q<any>('select id, name, email, role, active from staff order
       <button class="btn btn-red">Add service</button>
     </form>
   </section>
+
+  <section class="mt-6 rounded-3xl bg-white p-5">
+    <h2 class="font-display text-xl font-extrabold">Plans and prices</h2>
+    <p class="text-[15px] text-mute">What clients can buy. "Online" shows a Buy button on the Plans page. Changing a price never changes what someone already paid.</p>
+    <div class="mt-3 divide-y divide-line">
+      {offers.map((o) => (
+        <form method="post" class="grid items-end gap-3 py-3 md:grid-cols-[minmax(0,2fr)_8rem_8rem_auto_auto_auto]">
+          <input type="hidden" name="action" value="offer" /><input type="hidden" name="id" value={o.id} />
+          <label class="text-[14px] text-mute">Name<input class="field mt-1 text-ink" name="name" value={o.name} /></label>
+          {o.kind === 'single' ? <input type="hidden" name="price" value={o.price_cents / 100} />
+            : <label class="text-[14px] text-mute">Price ${o.kind === 'subscription' ? '/month' : ''}<input class="field mt-1 text-ink" type="number" name="price" min="1" step="1" value={o.price_cents / 100} /></label>}
+          {o.kind === 'package' ? <label class="text-[14px] text-mute">Sessions<input class="field mt-1 text-ink" type="number" name="sessions" min="1" max="200" value={o.sessions} /></label>
+            : o.kind === 'subscription' ? <label class="text-[14px] text-mute">Sessions/month<input class="field mt-1 text-ink" type="number" name="per_month" min="1" max="31" value={o.sessions_per_month ?? ''} placeholder="No limit" /></label>
+            : <span class="pb-3 text-[14px] text-mute">Online pay for single visits</span>}
+          <label class="flex min-h-12 items-center gap-2 text-[15px]">{o.kind !== 'single' && <><input type="checkbox" name="public" checked={o.public} class="h-5 w-5 accent-[#e0262f]" /> Online</>}{o.kind === 'single' && <input type="hidden" name="public" value="" />}</label>
+          <label class="flex min-h-12 items-center gap-2 text-[15px]"><input type="checkbox" name="active" checked={o.active} class="h-5 w-5 accent-[#e0262f]" /> Active</label>
+          <button class="btn border border-line">Save</button>
+        </form>
+      ))}
+    </div>
+    <p class="mt-2 text-[14px] text-mute">The single-session price is set on the Services above. Single-session online payment uses the visit's own price.</p>
+  </section>
+
+  <div class="mt-6 grid gap-6 lg:grid-cols-2">
+    <section class="rounded-3xl bg-white p-5">
+      <h2 class="font-display text-xl font-extrabold">Automatic follow-ups</h2>
+      <p class="text-[15px] text-mute">Sent between 9 AM and 7 PM, Monday to Saturday, at most once each. Emails include an unsubscribe link. Follow-up texts only go to people who ticked the optional "follow-ups and offers" box. Marking a client "Not interested" stops all of them.</p>
+      <form method="post" class="mt-3 space-y-2">
+        <input type="hidden" name="action" value="followups" />
+        {Object.entries(FOLLOWUPS).map(([k, label]) => <label class="flex items-start gap-2 text-[15px]"><input type="checkbox" name={k} checked={fu[k as keyof typeof fu]} class="mt-1 h-5 w-5 flex-none accent-[#e0262f]" /> {label}</label>)}
+        <button class="btn btn-red mt-2">Save</button>
+      </form>
+    </section>
+    <section class="rounded-3xl bg-white p-5">
+      <h2 class="font-display text-xl font-extrabold">Connections</h2>
+      <ul class="mt-3 space-y-2">
+        {status.map(([label, ok]) => <li class="flex items-center justify-between gap-2 rounded-2xl bg-blush px-4 py-3"><span>{label}</span><span class={`font-semibold ${ok ? 'text-[#174d31]' : 'text-red-deep'}`}>{ok ? 'Connected' : 'Not set up'}</span></li>)}
+      </ul>
+    </section>
+  </div>
 
   {staff.role === 'owner' && (
     <section class="mt-6 rounded-3xl bg-white p-5">

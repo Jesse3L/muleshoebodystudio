@@ -5,7 +5,7 @@ const { title } = Astro.props;
 const staff = Astro.locals.staff;
 const path = Astro.url.pathname;
 const nav: [string, string][] = [['/studio', 'Day'], ['/studio/clients', 'Clients']];
-if (staff && staff.role !== 'staff') nav.push(['/studio/setup', 'Setup']);
+if (staff && staff.role !== 'staff') nav.push(['/studio/reports', 'Reports'], ['/studio/setup', 'Setup']);
 ---
 <Base title={`${title} · Studio`} description="Muleshoe Body Studio dashboard" chrome={false} noindex>
   <header class="bg-night text-white">

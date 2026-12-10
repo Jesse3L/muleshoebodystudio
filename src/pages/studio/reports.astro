@@ -1,0 +1,86 @@
+---
+import StudioShell from '../../components/StudioShell.astro';
+import { q } from '../../lib/db';
+import { sourceLabel } from '../../lib/clients';
+import { money } from '../../lib/validate';
+
+export const prerender = false;
+const staff = Astro.locals.staff!;
+if (staff.role === 'staff') return Astro.redirect('/studio');
+const days = [7, 30, 90, 365].includes(Number(Astro.url.searchParams.get('days'))) ? Number(Astro.url.searchParams.get('days')) : 30;
+const since = `now() - interval '${days} days'`;
+
+const a = (await q<any>(
+  `select
+     count(*) filter (where service_id = 'assessment' and created_at > ${since})::int assess_booked,
+     count(*) filter (where service_id = 'assessment' and status = 'completed' and starts_at > ${since})::int assess_done,
+     count(*) filter (where service_id = 'assessment' and status = 'no_show' and starts_at > ${since})::int assess_missed,
+     count(*) filter (where service_id <> 'assessment' and status = 'completed' and starts_at > ${since})::int sessions_done,
+     count(*) filter (where status = 'booked' and starts_at > now())::int upcoming
+   from appointments`))[0];
+const money30 = (await q<any>(
+  `select coalesce(sum(amount_cents - refunded_cents), 0)::int total, count(*)::int n,
+     coalesce(sum(amount_cents) filter (where method = 'affirm'), 0)::int affirm,
+     coalesce(sum(amount_cents) filter (where method = 'klarna'), 0)::int klarna
+   from payments where status <> 'failed' and created_at > ${since}`))[0];
+const plansNow = (await q<any>(
+  `select count(*) filter (where kind = 'package' and status = 'active')::int packages,
+     count(*) filter (where kind = 'subscription' and status in ('active','past_due'))::int members,
+     coalesce(sum(amount_cents) filter (where kind = 'subscription' and status in ('active','past_due')), 0)::int mrr,
+     count(*) filter (where status = 'pending' and kind <> 'single')::int unpaid,
+     count(*) filter (where kind in ('package','subscription') and paid_at > ${since})::int sold
+   from client_plans`))[0];
+const converted = (await q<any>(
+  `select count(distinct a.client_id)::int n from appointments a
+   where a.service_id = 'assessment' and a.status = 'completed' and a.starts_at > ${since}
+     and exists (select 1 from client_plans p where p.client_id = a.client_id and p.kind in ('package','subscription') and p.paid_at is not null)`))[0].n;
+const bySource = await q<any>(
+  `select c.first_touch,
+     count(distinct c.id)::int clients,
+     count(distinct a.id) filter (where a.service_id = 'assessment')::int assessments,
+     count(distinct a.id) filter (where a.service_id = 'assessment' and a.status = 'completed')::int showed,
+     count(distinct p.id) filter (where p.paid_at is not null and p.kind in ('package','subscription'))::int bought,
+     coalesce((select sum(x.amount_cents - x.refunded_cents) from payments x where x.client_id = any(array_agg(c.id)) and x.status <> 'failed'), 0)::int revenue
+   from clients c
+   left join appointments a on a.client_id = c.id
+   left join client_plans p on p.client_id = c.id
+   where c.created_at > ${since}
+   group by c.first_touch`);
+const grouped = new Map<string, any>();
+for (const r of bySource) {
+  const k = sourceLabel(r.first_touch);
+  const g = grouped.get(k) ?? { source: k, clients: 0, assessments: 0, showed: 0, bought: 0, revenue: 0 };
+  for (const f of ['clients', 'assessments', 'showed', 'bought', 'revenue']) g[f] += r[f];
+  grouped.set(k, g);
+}
+const sources = [...grouped.values()].sort((x, y) => y.clients - x.clients);
+const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) + '%' : '—');
+const tiles: [string, string, string?][] = [
+  ['Collected', money(money30.total), `${money30.n} payments${money30.affirm + money30.klarna ? ` · ${money(money30.affirm + money30.klarna)} via Affirm/Klarna` : ''}`],
+  ['Plans & memberships sold', String(plansNow.sold)],
+  ['Assessments booked', String(a.assess_booked), `${a.assess_done} showed · ${a.assess_missed} missed`],
+  ['Assessment → plan', pct(converted, a.assess_done), `${converted} of ${a.assess_done}`],
+  ['Sessions done', String(a.sessions_done)],
+  ['Active plans', String(plansNow.packages), `${plansNow.members} members · ${money(plansNow.mrr)}/mo`],
+  ['Unpaid plan links', String(plansNow.unpaid)],
+  ['Visits booked ahead', String(a.upcoming)],
+];
+---
+<StudioShell title="Reports">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <h1 class="font-display text-3xl font-extrabold wide">Reports</h1>
+    <nav class="flex gap-2">{[7, 30, 90, 365].map((d) => <a href={`/studio/reports?days=${d}`} class={`rounded-full border px-4 py-2 text-[15px] ${d === days ? 'border-ink bg-ink text-white' : 'border-line bg-white'}`}>{d === 365 ? '12 months' : `${d} days`}</a>)}</nav>
+  </div>
+  <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    {tiles.map(([label, value, sub]) => <div class="rounded-3xl bg-white p-5"><p class="text-[15px] text-mute">{label}</p><p class="mt-1 font-display text-3xl font-extrabold">{value}</p>{sub && <p class="mt-1 text-[14px] text-mute">{sub}</p>}</div>)}
+  </div>
+  <section class="mt-6 overflow-x-auto rounded-3xl bg-white p-5">
+    <h2 class="font-display text-xl font-extrabold">Where new clients came from</h2>
+    <p class="text-[15px] text-mute">New clients in this period, by the ad or site that brought them. Tag ad links with utm_source and utm_campaign to see each campaign here.</p>
+    <table class="mt-3 w-full text-left text-[15px]">
+      <thead class="text-mute"><tr><th class="p-2 font-medium">Source</th><th class="p-2 text-right font-medium">New clients</th><th class="p-2 text-right font-medium">Assessments</th><th class="p-2 text-right font-medium">Showed</th><th class="p-2 text-right font-medium">Bought</th><th class="p-2 text-right font-medium">Revenue</th></tr></thead>
+      <tbody class="divide-y divide-line">{sources.map((s) => <tr><td class="p-2 font-semibold">{s.source}</td><td class="p-2 text-right tabular-nums">{s.clients}</td><td class="p-2 text-right tabular-nums">{s.assessments}</td><td class="p-2 text-right tabular-nums">{s.showed}</td><td class="p-2 text-right tabular-nums">{s.bought}</td><td class="p-2 text-right tabular-nums">{money(s.revenue)}</td></tr>)}</tbody>
+    </table>
+    {sources.length === 0 && <p class="p-2 text-mute">No new clients in this period yet.</p>}
+  </section>
+</StudioShell>

@@ -3,12 +3,30 @@ import Base from '../layouts/Base.astro';
 import PageHero from '../components/PageHero.astro';
 import CtaBand from '../components/CtaBand.astro';
 import { site } from '../site';
-const p = site.prices;
+import { dbConfigured } from '../lib/db';
+import { listOffers } from '../lib/plans';
+import { stripeConfigured } from '../lib/stripe';
+
+export const prerender = false;
+// Live prices from Studio → Setup when the database is connected; site.ts otherwise.
+const p = { ...site.prices };
+if (dbConfigured()) {
+  try {
+    for (const o of await listOffers()) {
+      if (o.id === 'plan12') p.plan12 = o.price_cents / 100;
+      if (o.id === 'plan24') p.plan24 = o.price_cents / 100;
+      if (o.id === 'maintenance') p.maintenance = o.price_cents / 100;
+      if (o.id === 'single') p.single = o.price_cents / 100;
+    }
+  } catch (e) { console.error(e); }
+}
+const online = stripeConfigured();
+Astro.response.headers.set('cache-control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400');
 const per = (total: number, n: number) => `$${Math.round(total / n)} a session`;
 const plans = [
-  { name: '12-session plan', price: `$${p.plan12.toLocaleString()}`, note: per(p.plan12, 12), points: ['All 12 panels every visit', 'About 6 weeks at two visits a week', 'Measurements through the plan'] },
-  { name: '24-session plan', price: `$${p.plan24.toLocaleString()}`, note: per(p.plan24, 24), points: ['All 12 panels every visit', 'About 12 weeks at two visits a week', 'The best value per session'], best: true },
-  { name: 'Maintenance', price: `$${p.maintenance}`, note: 'a month', points: ['For clients who finished a plan', 'Keep your results with regular visits', 'Billed monthly'] },
+  { id: 'plan12', name: '12-session plan', price: `$${p.plan12.toLocaleString()}`, note: per(p.plan12, 12), points: ['All 12 panels every visit', 'About 6 weeks at two visits a week', 'Measurements through the plan'] },
+  { id: 'plan24', name: '24-session plan', price: `$${p.plan24.toLocaleString()}`, note: per(p.plan24, 24), points: ['All 12 panels every visit', 'About 12 weeks at two visits a week', 'The best value per session'], best: true },
+  { id: 'maintenance', name: 'Maintenance', price: `$${p.maintenance}`, note: 'a month', points: ['For clients who finished a plan', 'Keep your results with regular visits', 'Billed monthly'] },
 ];
 ---
 <Base title="Prices & Plans: Red Laser Body Contouring | Muleshoe Body Studio" description={`Free assessment. Single sessions $${p.single}. 12 sessions $${p.plan12.toLocaleString()}, 24 sessions $${p.plan24.toLocaleString()}, maintenance $${p.maintenance}/month. Muleshoe, TX.`}>
@@ -25,6 +43,7 @@ const plans = [
             <h2 class="font-display text-2xl font-extrabold">{x.name}</h2>
             <p class="mt-4"><span class="font-display text-5xl font-extrabold">{x.price}</span> <span class={x.best ? 'text-[#f0d4dc]' : 'text-mute'}>{x.note}</span></p>
             <ul class="mt-6 flex-1 space-y-2">{x.points.map((pt) => <li class="flex gap-2"><span class="text-red" aria-hidden="true">●</span>{pt}</li>)}</ul>
+            {online && <a href={`/buy/${x.id}`} class={`btn mt-7 ${x.best ? 'btn-red' : 'border border-ink/20 bg-white'}`}>{x.id === 'maintenance' ? 'Start membership' : 'Buy online'}</a>}
           </article>
         ))}
       </div>
@@ -32,7 +51,7 @@ const plans = [
     <section class="bg-blush">
       <div class="prose-studio mx-auto max-w-[900px] px-4 py-14 text-[17px] sm:px-8">
         <h2>Paying over time</h2>
-        <p>Plans are paid up front. If you'd rather spread the cost, we'll offer financing through Affirm and Klarna at checkout, with 0% options for qualified buyers. Online plan checkout is coming soon; for now, plans are sold at the studio.</p>
+        <p>Plans are paid up front. If you'd rather spread the cost, choose Affirm or Klarna at checkout to pay over time, subject to approval. You can buy a plan online here or at the studio after your free assessment.</p>
         <h2>The fine print, in plain words</h2>
         <ul>
           <li>No missed-visit fees. Every session you paid for stays yours.</li>

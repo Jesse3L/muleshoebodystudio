@@ -5,6 +5,9 @@ import { dbConfigured } from '../../lib/db';
 import { notifyStudio } from '../../lib/notify';
 import { fmtDay, fmtTime } from '../../lib/time';
 import { site } from '../../site';
+import { q } from '../../lib/db';
+import { getOffer } from '../../lib/plans';
+import { checkoutUrl, createPendingPlan, PayError, stripeConfigured } from '../../lib/stripe';
 
 export const prerender = false;
 
@@ -19,6 +22,19 @@ if (appt && Astro.request.method === 'POST') {
       serviceName: appt.service_name, start: new Date(appt.starts_at), durationMin: appt.duration_min, manageToken: appt.manage_token }, 'cancelled');
     appt = await findByToken(token);
     message = 'Your visit is cancelled. We hope to see you soon.';
+  } else if (form.get('action') === 'pay' && appt.pay_type === 'single' && !appt.client_plan_id && appt.status !== 'cancelled' && stripeConfigured()) {
+    try {
+      let plan = (await q<any>(`select * from client_plans where for_appointment = $1 and status = 'pending'`, [appt.id]))[0];
+      if (!plan) {
+        const offer = await getOffer('single');
+        if (!offer) throw new PayError('Online payment for single sessions is turned off. You can pay at your visit.');
+        plan = await createPendingPlan({ clientId: appt.client_id, offer: { ...offer, name: appt.service_name }, source: 'web', appointmentId: appt.id, amountCents: appt.price_cents });
+      }
+      return Astro.redirect(await checkoutUrl(plan.pay_token), 303);
+    } catch (e: any) {
+      message = e instanceof PayError ? e.message : 'We could not open checkout. You can pay at your visit.';
+      if (!(e instanceof PayError)) console.error(e);
+    }
   }
 }
 if (!appt) Astro.response.status = 404;
@@ -41,6 +57,15 @@ const statusLabel: Record<string, string> = { booked: 'Booked', checked_in: 'Che
               <dt class="text-mute">Name</dt><dd>{appt.client_name}</dd>
               <dt class="text-mute">Where</dt><dd><a class="text-red-deep underline" href={site.mapsUrl}>{site.street}, {site.city}</a></dd>
             </dl>
+            {upcoming && appt.pay_type === 'single' && !appt.client_plan_id && appt.price_cents > 0 && stripeConfigured() && (
+              <form method="post" class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-blush p-4">
+                <input type="hidden" name="action" value="pay" />
+                <span>Pay ${(appt.price_cents / 100).toFixed(0)} now, or at your visit.</span>
+                <button class="btn btn-red" type="submit">Pay now</button>
+              </form>
+            )}
+            {appt.client_plan_id && appt.pay_type === 'single' && <p class="mt-6 rounded-2xl bg-[#e8f5ee] p-4 text-[#174d31]">Paid. Thank you!</p>}
+            {(appt.pay_type === 'plan' || appt.pay_type === 'maintenance') && <p class="mt-6 text-mute">This visit uses a session from your {appt.pay_type === 'plan' ? 'plan' : 'membership'}.</p>}
             {upcoming && (
               <div class="mt-8 border-t border-line pt-6">
                 <p class="text-mute">Need a different time? Cancel this one and book again, or call <a class="text-red-deep underline" href={site.phoneHref}>{site.phone}</a>.</p>

@@ -1,0 +1,28 @@
+---
+import Base from '../../layouts/Base.astro';
+import { syncCheckout, stripeConfigured } from '../../lib/stripe';
+import { money } from '../../lib/validate';
+
+export const prerender = false;
+const id = Astro.url.searchParams.get('session_id') ?? '';
+let r: Awaited<ReturnType<typeof syncCheckout>> = null;
+try { r = stripeConfigured() ? await syncCheckout(id) : null; } catch (e) { console.error(e); }
+const plan = r?.plan;
+const paid = plan && ['active', 'completed'].includes(plan.status);
+const value = plan ? plan.amount_cents / 100 : 0;
+---
+<Base title="Thank you | Muleshoe Body Studio" description="Payment received." overlay={false} noindex>
+  <main class="bg-blush">
+    <div class="mx-auto max-w-xl px-4 py-14">
+      <div class="overflow-hidden rounded-3xl bg-white">
+        <div class="dusk px-7 py-6"><p class="text-[#ffb3b8]">{paid ? 'Payment received' : 'Thank you'}</p><h1 class="mt-1 font-display text-3xl font-extrabold wide">{plan ? plan.name : 'All set'}</h1>{plan && <p class="mt-1 text-xl">{money(plan.amount_cents)}{plan.kind === 'subscription' ? ' a month' : ''}</p>}</div>
+        <div class="p-7">
+          {paid ? <p>You're all set. A receipt is on its way to your email.{plan.kind !== 'single' && ' Your sessions are ready to book.'}</p>
+            : <p>Your payment is processing. Pay-over-time options can take a few minutes to confirm. We'll email you as soon as it clears.</p>}
+          <a class="btn btn-red mt-6" href="/book">Book a session</a>
+        </div>
+      </div>
+    </div>
+  </main>
+  {paid && <script is:inline define:vars={{ value, ref: id }}>window.mbsTrack && window.mbsTrack('purchase', { value, currency: 'USD', transaction_id: ref });</script>}
+</Base>

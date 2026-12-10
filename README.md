@@ -28,7 +28,14 @@ Without `RESEND_API_KEY` or Twilio keys, messages are logged as `skipped` in `me
 | Slot math (pure, tested) | `src/lib/slots.ts`, `tests/slots.test.ts` |
 | Booking, cancel, reminders | `src/lib/booking.ts`, `src/lib/reminders.ts` |
 | Email and text sending | `src/lib/notify.ts` |
-| Database schema | `db/migrations/001_init.sql` |
+| Payments (Stripe checkout, webhook, manual payments) | `src/lib/stripe.ts`, `src/pages/pay/`, `src/pages/buy/[offer].astro`, `/api/stripe/webhook` |
+| Plans, session counts, client stages | `src/lib/plans.ts` |
+| CRM (client list, profile, notes, follow-up dates) | `src/pages/studio/clients.astro`, `src/pages/studio/clients/[id].astro` |
+| Automatic follow-ups (email + text) | `src/lib/outreach.ts`, run by the same cron |
+| Reports | `src/pages/studio/reports.astro` |
+| Ad tracking (Meta Pixel, Google tag) | `src/components/Tracking.astro` |
+| Incoming texts (STOP/START, forward to studio) | `/api/twilio/inbound` |
+| Database schema | `db/migrations/` |
 | Business details and prices | `src/site.ts` |
 | Treatment and FAQ copy | `src/content/` |
 
@@ -40,6 +47,14 @@ The studio has one invisa-RED with two client spots. A targeted session or asses
 
 On booking, the client gets an email confirmation (with a calendar file) and, if they agreed to texts, a text. Reminders are queued in `scheduled_messages`: email 48 hours before, text 24 hours and 2 hours before (or a 24-hour email if they didn't opt in to texts). Vercel Cron calls `/api/cron/reminders` every 15 minutes with `Authorization: Bearer $CRON_SECRET`. Texts and emails never include health details. Replying STOP is honored automatically.
 
+### Payments and plans
+
+Prices live in the `offers` table (Studio → Setup → Plans and prices). Packages (12 and 24 sessions) and single visits are one-time Stripe Checkout payments; maintenance is a monthly Stripe subscription. Affirm and Klarna show at checkout when they are turned on in the Stripe Dashboard. Staff can also record cash, check or card-terminal payments on a client's profile. When a booking is made, the visit is drawn from the client's oldest active package with room, then from their membership's monthly allowance; otherwise it is pay-per-visit. The Stripe webhook is the source of truth and is safe to receive twice; the thank-you page also syncs the session in case the webhook is slow.
+
+### Follow-ups
+
+Every cron run checks for: assessments with no plan (day 1 and day 4–10), missed visits, plans with no visit in 10+ days, plans nearly used up, clients gone quiet 45–120 days, and unpaid payment links. Each message goes once per client per trigger, only 9 AM–7 PM Mon–Sat Central, emails carry an unsubscribe link, and marketing texts only go to clients who opted in. Each kind can be switched off in Setup.
+
 ## Going live checklist
 
 1. **Database**: Vercel → Storage → create a Neon Postgres database and connect it to this project (sets `DATABASE_URL`). Run `npm run db:migrate` against it once.
@@ -47,7 +62,9 @@ On booking, the client gets an email confirmation (with a calendar file) and, if
 3. **Env vars** in Vercel: `SITE_URL=https://muleshoebodystudio.com`, `CRON_SECRET` (any long random string), `STUDIO_NOTIFY_EMAIL`.
 4. **Email**: verify muleshoebodystudio.com in Resend, then set `RESEND_API_KEY`, `EMAIL_FROM` and `EMAIL_REPLY_TO`.
 5. **Texts**: buy a Twilio number, finish A2P 10DLC registration (takes days to a couple of weeks), then set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_MESSAGING_SERVICE_SID` (or `TWILIO_FROM`).
-6. **Cron**: the 15-minute schedule in `vercel.json` needs a Vercel Pro plan. On Hobby, change it to once a day or reminders will be late.
+6. **Payments**: set `STRIPE_SECRET_KEY` (the studio's own Stripe account), add a webhook endpoint at `https://muleshoebodystudio.com/api/stripe/webhook` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted` and `charge.refunded`, and set its signing secret as `STRIPE_WEBHOOK_SECRET`.
+7. **Ads** (optional): `PUBLIC_META_PIXEL_ID`, `PUBLIC_GOOGLE_TAG_ID`, `PUBLIC_GOOGLE_ADS_BOOK`, `PUBLIC_GOOGLE_ADS_PURCHASE`. Only event names and amounts are sent.
+8. **Cron**: the 15-minute schedule in `vercel.json` needs a Vercel Pro plan. On Hobby, change it to once a day or reminders will be late.
 
 ## Keyword targeting
 
