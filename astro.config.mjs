@@ -9,6 +9,8 @@ import vercel from '@astrojs/vercel';
 export default defineConfig({
   site: 'https://muleshoebodystudio.com',
   adapter: vercel(),
-  integrations: [sitemap({ filter: (p) => !p.includes('/studio') && !p.includes('/visit/') })],
+  // Keep noindexed pages out of the sitemap: the studio dashboard, visit pages and the
+  // post-payment thank-you page (/pay/done/) all render <meta name="robots" content="noindex">.
+  integrations: [sitemap({ filter: (p) => !p.includes('/studio') && !p.includes('/visit/') && !p.includes('/pay/') })],
   vite: { plugins: [tailwindcss()] },
 });
