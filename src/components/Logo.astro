@@ -1,17 +1,16 @@
 ---
-interface Props { light?: boolean }
-const { light = true } = Astro.props;
+interface Props { size?: 'header' | 'footer' }
+const { size = 'header' } = Astro.props;
+const cls = size === 'footer' ? 'h-24 sm:h-28' : 'h-14 sm:h-16 lg:h-20';
 ---
-<a href="/" class="flex items-center gap-3" aria-label="Muleshoe Body Studio home">
-  <svg viewBox="0 0 40 40" class="h-10 w-10 flex-none" aria-hidden="true">
-    <defs><radialGradient id="lg" cx="50%" cy="100%" r="80%"><stop offset="0" stop-color="#ffd9cc"/><stop offset=".45" stop-color="#ff5a4f"/><stop offset="1" stop-color="#e0262f"/></radialGradient></defs>
-    <circle cx="20" cy="20" r="19" fill={light ? '#2a1022' : '#1a0a16'} />
-    <path d="M7 24a13 13 0 0 1 26 0Z" fill="url(#lg)"/>
-    <path d="M4 24h32" stroke="#ffd1c4" stroke-width="1.4"/>
-    <path d="M9 28h22M13 31.5h14" stroke="#ff7a66" stroke-opacity=".55" stroke-width="1.2"/>
-  </svg>
-  <span class={`leading-none ${light ? 'text-[#fbecef]' : 'text-ink'}`}>
-    <span class="block font-display text-[1.15rem] font-extrabold wide">Muleshoe</span>
-    <span class={`mt-1 block text-[.8rem] font-semibold ${light ? 'text-[#ffb3b8]' : 'text-red-deep'}`}>Body Studio</span>
-  </span>
+<a href="/" class="inline-flex flex-none items-center" aria-label="Muleshoe Body Studio home">
+  <img
+    src="/brand/emblem-320.webp"
+    srcset="/brand/emblem-160.webp 160w, /brand/emblem-320.webp 320w, /brand/emblem-480.webp 480w, /brand/emblem-720.webp 720w"
+    sizes={size === 'footer' ? '(min-width: 640px) 185px, 158px' : '(min-width: 1024px) 132px, 106px'}
+    width="1358" height="824"
+    alt="Muleshoe Body Studio"
+    class={`${cls} w-auto drop-shadow-[0_4px_14px_rgba(0,0,0,.45)]`}
+    decoding="async"
+  />
 </a>
