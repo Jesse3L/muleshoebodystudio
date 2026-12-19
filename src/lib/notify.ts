@@ -87,8 +87,8 @@ export function shell(title: string, bodyHtml: string, footerHtml = '') {
   return `<!doctype html><html><body style="margin:0;background:#f7eef1;font-family:Helvetica,Arial,sans-serif;color:#22111b">
 <div style="max-width:560px;margin:0 auto;padding:28px 18px">
 <div style="background:#1a0a16;border-radius:18px 18px 0 0;padding:22px 26px;color:#fbecef">
-<div style="font-size:13px;letter-spacing:.08em;color:#ffb3b8">MULESHOE BODY STUDIO</div>
-<div style="font-size:24px;font-weight:800;margin-top:6px">${esc(title)}</div></div>
+<img src="${siteUrl()}/brand/emblem-email.png" width="132" height="80" alt="Muleshoe Body Studio" style="display:block;border:0;width:132px;height:auto">
+<div style="font-size:24px;font-weight:800;margin-top:14px">${esc(title)}</div></div>
 <div style="height:4px;background:linear-gradient(90deg,#1a0a16,#e0262f,#ff8a6a)"></div>
 <div style="background:#fff;border-radius:0 0 18px 18px;padding:24px 26px;font-size:16px;line-height:1.55">${bodyHtml}
 <p style="margin:24px 0 0;font-size:14px;color:#6d5662">${esc(site.street)}, ${esc(site.city)}, ${esc(site.region)} ${esc(site.zip)} · ${esc(site.phone)}</p>${footerHtml}</div></div></body></html>`;

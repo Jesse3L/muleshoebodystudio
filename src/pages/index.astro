@@ -19,7 +19,7 @@ const schema = [
     '@context': 'https://schema.org',
     '@type': ['HealthAndBeautyBusiness', 'MedicalBusiness'],
     '@id': `${site.url}/#business`,
-    name: site.name, url: site.url, telephone: site.phone, image: `${site.url}/og-image.jpg`, description, priceRange: '$$',
+    name: site.name, url: site.url, telephone: site.phone, image: `${site.url}/og-image.jpg`, logo: `${site.url}/brand/emblem-email.png`, description, priceRange: '$$',
     address: { '@type': 'PostalAddress', streetAddress: site.street, addressLocality: site.city, addressRegion: site.region, postalCode: site.zip, addressCountry: 'US' },
     geo: { '@type': 'GeoCoordinates', latitude: site.geo.lat, longitude: site.geo.lng },
     openingHoursSpecification: site.hoursSpec.map((h) => ({ '@type': 'OpeningHoursSpecification', dayOfWeek: h.days, opens: h.opens, closes: h.closes })),
