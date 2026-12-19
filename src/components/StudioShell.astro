@@ -1,10 +1,12 @@
 ---
 import Base from '../layouts/Base.astro';
+import { openRequestCount } from '../lib/requests';
 interface Props { title: string }
 const { title } = Astro.props;
 const staff = Astro.locals.staff;
 const path = Astro.url.pathname;
-const nav: [string, string][] = [['/studio', 'Day'], ['/studio/clients', 'Clients']];
+const waiting = staff ? await openRequestCount() : 0;
+const nav: [string, string][] = [['/studio', 'Day'], ['/studio/requests', waiting ? `Requests (${waiting})` : 'Requests'], ['/studio/clients', 'Clients']];
 if (staff && staff.role !== 'staff') nav.push(['/studio/reports', 'Reports'], ['/studio/setup', 'Setup']);
 ---
 <Base title={`${title} · Studio`} description="Muleshoe Body Studio dashboard" chrome={false} noindex>

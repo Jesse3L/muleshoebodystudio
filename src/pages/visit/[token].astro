@@ -2,8 +2,12 @@
 import Base from '../../layouts/Base.astro';
 import { cancelAppointment, findByToken } from '../../lib/booking';
 import { dbConfigured } from '../../lib/db';
-import { notifyStudio } from '../../lib/notify';
+import { esc, notifyStudio, sendCancellation } from '../../lib/notify';
+import { preferenceLabel, requestsForDay } from '../../lib/requests';
+import { prettyPhone } from '../../lib/validate';
+import { studioDate } from '../../lib/time';
 import { fmtDay, fmtTime } from '../../lib/time';
+import { MAX_SELF_RESCHEDULES, PUBLIC_NOTICE_MIN } from '../../lib/booking';
 import { site } from '../../site';
 import { q } from '../../lib/db';
 import { getOffer } from '../../lib/plans';
@@ -18,8 +22,13 @@ if (appt && Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   if (form.get('action') === 'cancel' && appt.status === 'booked' && new Date(appt.starts_at) > new Date()) {
     await cancelAppointment(appt.id, {});
-    await notifyStudio({ appointmentId: appt.id, clientId: appt.client_id, clientName: appt.client_name, phone: appt.phone, email: appt.email,
-      serviceName: appt.service_name, start: new Date(appt.starts_at), durationMin: appt.duration_min, manageToken: appt.manage_token }, 'cancelled');
+    const info = { appointmentId: appt.id, clientId: appt.client_id, clientName: appt.client_name, phone: appt.phone, email: appt.email,
+      serviceName: appt.service_name, start: new Date(appt.starts_at), durationMin: appt.duration_min, manageToken: appt.manage_token };
+    // Tell the studio who asked for this day, so the freed time can go to them.
+    const waiting = await requestsForDay(studioDate(info.start)).catch(() => []);
+    const extra = waiting.length ? `<p><b>Asked for this day and not booked yet:</b></p><ul>${waiting.map((w) => `<li>${esc(w.name)} · ${esc(prettyPhone(w.phone))} · ${esc(preferenceLabel(w))}</li>`).join('')}</ul>` : '';
+    const client = (await q<any>('select sms_consent_at, sms_opted_out_at from clients where id = $1', [appt.client_id]))[0];
+    await Promise.allSettled([notifyStudio(info, 'cancelled', extra), sendCancellation(info, !!client?.sms_consent_at && !client?.sms_opted_out_at)]);
     appt = await findByToken(token);
     message = 'Your visit is cancelled. We hope to see you soon.';
   } else if (form.get('action') === 'pay' && appt.pay_type === 'single' && !appt.client_plan_id && appt.status !== 'cancelled' && stripeConfigured()) {
@@ -40,6 +49,8 @@ if (appt && Astro.request.method === 'POST') {
 if (!appt) Astro.response.status = 404;
 const start = appt ? new Date(appt.starts_at) : null;
 const upcoming = !!appt && appt.status === 'booked' && start! > new Date();
+if (Astro.url.searchParams.get('moved') === '1' && upcoming && !message) message = 'Your visit has a new time. We sent you the new details.';
+const canMove = upcoming && start!.getTime() > Date.now() + PUBLIC_NOTICE_MIN * 60_000 && (appt.reschedule_count ?? 0) < MAX_SELF_RESCHEDULES;
 const statusLabel: Record<string, string> = { booked: 'Booked', checked_in: 'Checked in', completed: 'Completed', cancelled: 'Cancelled', no_show: 'Missed' };
 ---
 <Base title="Your visit | Muleshoe Body Studio" description="Your visit at Muleshoe Body Studio." overlay={false} noindex>
@@ -66,19 +77,96 @@ const statusLabel: Record<string, string> = { booked: 'Booked', checked_in: 'Che
             )}
             {appt.client_plan_id && appt.pay_type === 'single' && <p class="mt-6 rounded-2xl bg-[#e8f5ee] p-4 text-[#174d31]">Paid. Thank you!</p>}
             {(appt.pay_type === 'plan' || appt.pay_type === 'maintenance') && <p class="mt-6 text-mute">This visit uses a session from your {appt.pay_type === 'plan' ? 'plan' : 'membership'}.</p>}
+            {canMove && (
+              <section class="mt-8 border-t border-line pt-6" id="move" data-token={appt.manage_token} data-service={appt.service_id} data-current={start!.toISOString()}>
+                <h2 class="font-display text-xl font-extrabold">Change your time</h2>
+                <p class="mt-1 text-mute">Pick a new day and time. Your plan, payment and this link stay the same.</p>
+                <div id="m-days" class="mt-4 flex snap-x gap-2 overflow-x-auto pb-2" role="listbox" aria-label="Days"></div>
+                <div id="m-times" class="mt-3 flex flex-wrap gap-2" role="listbox" aria-label="Times"></div>
+                <p id="m-msg" class="mt-3 text-mute" role="status"></p>
+                <button id="m-go" class="btn btn-red mt-4 w-full sm:w-auto" type="button" disabled>Move my visit</button>
+              </section>
+            )}
             {upcoming && (
               <div class="mt-8 border-t border-line pt-6">
-                <p class="text-mute">Need a different time? Cancel this one and book again, or call <a class="text-red-deep underline" href={site.phoneHref}>{site.phone}</a>.</p>
-                <form method="post" class="mt-4 flex flex-col gap-3 sm:flex-row">
+                {canMove
+                  ? <p class="text-mute">Can't make it at all? You can cancel here. There's no fee.</p>
+                  : <p class="text-mute">Need a different time? Call <a class="text-red-deep underline" href={site.phoneHref}>{site.phone}</a>, or cancel here and book again.</p>}
+                <form method="post" class="mt-4">
                   <input type="hidden" name="action" value="cancel" />
                   <button class="btn border border-red-deep text-red-deep hover:bg-red-deep hover:text-white" type="submit">Cancel this visit</button>
-                  <a class="btn btn-red" href="/book">Book another time</a>
                 </form>
               </div>
             )}
+            {appt.status === 'cancelled' && <a class="btn btn-red mt-8" href="/book">Book a new time</a>}
           </div>
         </div>
       )}
     </div>
   </main>
 </Base>
+
+<style is:global>
+  .mday, .mtime { flex: none; min-height: 48px; border-radius: 999px; border: 1px solid var(--color-line); background: #fff; font-weight: 600; padding: 0 1rem; font-size: 15px; }
+  .mday { display: grid; place-items: center; min-width: 5.4rem; padding: .4rem .8rem; line-height: 1.2; border-radius: 1rem; }
+  .mday small { font-weight: 500; color: var(--color-mute); }
+  .mday[aria-selected='true'], .mtime[aria-selected='true'] { background: var(--color-red); border-color: var(--color-red); color: #fff; }
+  .mday[aria-selected='true'] small { color: #ffe1e3; }
+  .mday:disabled { opacity: .45; text-decoration: line-through; }
+</style>
+
+<script>
+  const box = document.getElementById('move');
+  if (box) {
+    const TZ = 'America/Chicago';
+    const { token, service, current } = box.dataset as Record<string, string>;
+    const daysEl = document.getElementById('m-days')!, timesEl = document.getElementById('m-times')!;
+    const msg = document.getElementById('m-msg')!, go = document.getElementById('m-go') as HTMLButtonElement;
+    let data: { date: string; times: string[] }[] = [];
+    let day = '', time = '';
+    const dayLabel = (d: string) => { const [y, m, dd] = d.split('-').map(Number); const dt = new Date(Date.UTC(y, m - 1, dd, 12)); return { wd: dt.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }), md: dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) }; };
+    const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+    const render = () => {
+      daysEl.innerHTML = ''; timesEl.innerHTML = '';
+      for (const d of data) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'mday'; b.setAttribute('role', 'option');
+        const l = dayLabel(d.date); const s1 = document.createElement('span'); s1.textContent = l.wd; const s2 = document.createElement('small'); s2.textContent = l.md; b.append(s1, s2);
+        b.disabled = !d.times.length; b.setAttribute('aria-selected', String(d.date === day));
+        b.onclick = () => { day = d.date; time = ''; render(); };
+        daysEl.appendChild(b);
+      }
+      for (const t of data.find((x) => x.date === day)?.times ?? []) {
+        if (t === current) continue;
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'mtime'; b.setAttribute('role', 'option');
+        b.textContent = timeLabel(t); b.setAttribute('aria-selected', String(t === time));
+        b.onclick = () => { time = t; render(); };
+        timesEl.appendChild(b);
+      }
+      go.disabled = !time;
+      go.textContent = time ? `Move to ${dayLabel(day).wd}, ${dayLabel(day).md} at ${timeLabel(time)}` : 'Move my visit';
+    };
+    const load = async () => {
+      msg.textContent = 'Loading open times…';
+      try {
+        const r = await fetch(`/api/availability?service=${encodeURIComponent(service)}&days=31&visit=${encodeURIComponent(token)}`);
+        const j = await r.json(); if (!r.ok) throw new Error(j.error);
+        data = j.days;
+        if (!data.find((d) => d.date === day && d.times.length)) day = data.find((d) => d.times.some((t) => t !== current))?.date ?? '';
+        msg.textContent = data.some((d) => d.times.length) ? '' : 'No other open times in the next few weeks. Please call the studio.';
+      } catch { data = []; msg.textContent = 'Could not load times. Please call the studio to move your visit.'; }
+      render();
+    };
+    go.onclick = async () => {
+      go.disabled = true; go.textContent = 'Moving…'; msg.textContent = '';
+      try {
+        const r = await fetch('/api/reschedule', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, start: time }) });
+        const j = await r.json();
+        if (r.ok) { location.href = location.pathname + '?moved=1'; return; }
+        msg.textContent = j.error ?? 'That did not work.';
+        if (j.code === 'slot_taken') { time = ''; await load(); }
+      } catch { msg.textContent = 'Could not reach the studio. Check your connection, or call the studio.'; }
+      render();
+    };
+    load();
+  }
+</script>

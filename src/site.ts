@@ -11,7 +11,7 @@ export const site = {
   zip: '79347',
   county: 'Bailey County',
   geo: { lat: 34.2265, lng: -102.7343 },
-  hours: 'Monday–Thursday, 8 AM–5 PM',
+  hours: 'Monday to Thursday, 8 AM to 5 PM',
   hoursSpec: [{ days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday'], opens: '08:00', closes: '17:00' }],
   mapsUrl: 'https://www.google.com/maps/search/?api=1&query=1106+W+American+Blvd+Muleshoe+TX+79347',
   serviceArea: [

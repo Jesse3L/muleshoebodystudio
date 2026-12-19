@@ -2,6 +2,7 @@ import { q, tx } from './db';
 import { daySlots, pickSpots, type Busy, type Hours } from './slots';
 import { addDays, studioDate, studioInstant, weekday, isDate } from './time';
 import { planForVisit, settlePlan } from './plans';
+import { markRequestsBooked } from './requests';
 
 export const BOOKING_WINDOW_DAYS = 45;
 export const PUBLIC_NOTICE_MIN = 60;
@@ -40,13 +41,13 @@ async function loadBusy(from: Date, to: Date, excludeAppointment?: string): Prom
 }
 
 /** Open times per day for a service, from `from` for `days` days. */
-export async function availability(service: Service, from: string, days: number, opts: { noticeMin?: number } = {}) {
+export async function availability(service: Service, from: string, days: number, opts: { noticeMin?: number; excludeAppointment?: string } = {}) {
   const hours = await loadHours();
   const to = addDays(from, days);
   const closed = new Set(
     (await q<{ day: string }>(`select to_char(day,'YYYY-MM-DD') as day from closures where day >= $1 and day < $2`, [from, to])).map((r) => r.day),
   );
-  const busy = await loadBusy(studioInstant(from, 0), studioInstant(to, 0));
+  const busy = await loadBusy(studioInstant(from, 0), studioInstant(to, 0), opts.excludeAppointment);
   const now = new Date();
   const out: { date: string; times: string[] }[] = [];
   for (let i = 0; i < days; i++) {
@@ -143,6 +144,8 @@ export async function createBooking(b: NewBooking) {
       for (const spot of spots) {
         await c.query(`insert into appointment_spots (appointment_id, spot, during) values ($1,$2,tstzrange($3,$4))`, [appt.id, spot, start, end]);
       }
+      // Any time request or unfinished form from this number is now answered.
+      await markRequestsBooked(c, client.phone, appt.id, b.staffId);
       await scheduleReminders(c, appt.id, start, !!client.sms_consent_at && !client.sms_opted_out_at, !!client.email);
       return { appointment: appt, client, service, spots };
     });
@@ -167,6 +170,63 @@ export async function scheduleReminders(c: { query: (...a: any[]) => Promise<any
        on conflict (appointment_id, kind) do update set send_at = excluded.send_at, status = 'pending', attempts = 0`,
       [apptId, kind, channel, at],
     );
+  }
+}
+
+export const MAX_SELF_RESCHEDULES = 3;
+
+/**
+ * Moves a booked visit to a new start time. The visit keeps its plan, payment and link;
+ * its machine spots and reminders move with it. Web moves need the usual notice and are capped.
+ */
+export async function rescheduleAppointment(id: string, newStart: Date, by: { source: 'web' | 'studio'; staffId?: string | null; override?: boolean }) {
+  const cur = (await q<any>(
+    `select a.*, s.duration_min, s.spots, s.public from appointments a join services s on s.id = a.service_id where a.id = $1`, [id],
+  ))[0];
+  if (!cur || cur.status !== 'booked') throw new BookingError('invalid', 'Only upcoming visits can be moved.');
+  if (by.source === 'web') {
+    if (new Date(cur.starts_at).getTime() < Date.now() + PUBLIC_NOTICE_MIN * 60_000) throw new BookingError('closed', 'Your visit is less than an hour away. Please call the studio to change it.');
+    if (cur.reschedule_count >= MAX_SELF_RESCHEDULES) throw new BookingError('too_many', 'This visit has been moved a few times already. Please call the studio to change it.');
+  }
+  if (Number.isNaN(newStart.getTime())) throw new BookingError('invalid', 'Please pick a time.');
+  if (newStart.getTime() === new Date(cur.starts_at).getTime()) throw new BookingError('invalid', 'That is already your time.');
+  const service = (await getService(cur.service_id))!;
+  const date = studioDate(newStart);
+  if (!by.override) {
+    const days = await availability(service, date, 1, { noticeMin: by.source === 'web' ? PUBLIC_NOTICE_MIN : 0, excludeAppointment: id });
+    if (!days[0]?.times.includes(newStart.toISOString())) throw new BookingError('slot_taken', 'That time is no longer open. Please pick another.');
+    if (by.source === 'web' && date > addDays(studioDate(new Date()), BOOKING_WINDOW_DAYS)) throw new BookingError('closed', 'That date is too far out to book online.');
+  }
+  const end = new Date(newStart.getTime() + service.duration_min * 60_000);
+  try {
+    return await tx(async (c) => {
+      const appt = (await c.query(`select * from appointments where id = $1 and status = 'booked' for update`, [id])).rows[0];
+      if (!appt) throw new BookingError('invalid', 'Only upcoming visits can be moved.');
+      await c.query('select pg_advisory_xact_lock(42)');
+      const busyRows = (await c.query(
+        `select spot, lower(during) s, upper(during) e from appointment_spots where active and appointment_id <> $3 and during && tstzrange($1,$2)`, [newStart, end, id],
+      )).rows.map((r: any) => ({ spot: r.spot, start: new Date(r.s), end: new Date(r.e) }));
+      const spots = pickSpots(busyRows, newStart, end, service.spots);
+      if (!spots) throw new BookingError('slot_taken', 'That time is no longer open. Please pick another.');
+      await c.query('delete from appointment_spots where appointment_id = $1', [id]);
+      for (const spot of spots) {
+        await c.query(`insert into appointment_spots (appointment_id, spot, during) values ($1,$2,tstzrange($3,$4))`, [id, spot, newStart, end]);
+      }
+      const moved = (await c.query(
+        `update appointments set starts_at = $2, ends_at = $3, reschedule_count = reschedule_count + case when $4 then 1 else 0 end where id = $1 returning *`,
+        [id, newStart, end, by.source === 'web'],
+      )).rows[0];
+      const client = (await c.query('select * from clients where id = $1', [appt.client_id])).rows[0];
+      // Old reminders no longer apply; queue fresh ones for the new time.
+      await c.query(`update scheduled_messages set status = 'skipped' where appointment_id = $1 and status = 'pending'`, [id]);
+      await scheduleReminders(c, id, newStart, !!client.sms_consent_at && !client.sms_opted_out_at, !!client.email);
+      await c.query(`insert into audit_log (staff_id, action, detail) values ($1,'reschedule',$2)`,
+        [by.staffId ?? null, { appointment: id, from: appt.starts_at, to: newStart, source: by.source }]);
+      return { appointment: moved, previousStart: new Date(appt.starts_at), client, service };
+    });
+  } catch (e: any) {
+    if (e?.code === '23P01') throw new BookingError('slot_taken', 'That time was just taken. Please pick another.');
+    throw e;
   }
 }
 

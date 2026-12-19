@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import { site } from '../site';
 import { MARKETING_CONSENT_TEXT, SMS_CONSENT_TEXT } from '../lib/booking';
+import { TIME_OF_DAY } from '../lib/requests';
 ---
 <Base title="Book a Free Assessment | Muleshoe Body Studio" description="Book a free assessment and demo, or a red laser session, at Muleshoe Body Studio in Muleshoe, TX. Live times, Monday to Thursday." overlay={false}>
   <main class="bg-blush">
@@ -17,8 +18,8 @@ import { MARKETING_CONSENT_TEXT, SMS_CONSENT_TEXT } from '../lib/booking';
         <legend class="sr-only">Visit type</legend>
         <h2 class="font-display text-2xl font-extrabold">1. What's this visit?</h2>
         <div class="mt-5 grid gap-3 sm:grid-cols-2">
-          <label class="choice"><input type="radio" name="kind" value="assessment" checked /><span><b>Free assessment & demo</b><small>First visit. Goals, measurements, a short demo. 30–45 min.</small></span></label>
-          <label class="choice"><input type="radio" name="kind" value="session" /><span><b>Red laser session</b><small>20–25 minutes including setup. ${site.prices.single}, or part of your plan.</small></span></label>
+          <label class="choice"><input type="radio" name="kind" value="assessment" checked /><span><b>Free assessment & demo</b><small>First visit. Goals, measurements, a short demo. 30 to 45 min.</small></span></label>
+          <label class="choice"><input type="radio" name="kind" value="session" /><span><b>Red laser session</b><small>20 to 25 minutes including setup. ${site.prices.single}, or part of your plan.</small></span></label>
         </div>
         <div id="session-opts" class="mt-6 grid gap-6 border-t border-line pt-6 md:grid-cols-2" hidden>
           <fieldset>
@@ -48,6 +49,19 @@ import { MARKETING_CONSENT_TEXT, SMS_CONSENT_TEXT } from '../lib/booking';
         </div>
         <div id="times" class="mt-4 flex flex-wrap gap-2" role="listbox" aria-label="Times"></div>
         <p id="avail-msg" class="mt-4 text-mute" role="status"></p>
+        <button id="ask-toggle" type="button" class="mt-5 inline-flex min-h-[44px] items-center text-left font-semibold text-red-deep underline underline-offset-4" aria-expanded="false" aria-controls="ask">None of these times work for you?</button>
+        <div id="ask" class="mt-3 rounded-2xl bg-blush p-5" hidden>
+          <p class="font-semibold">Tell us when you'd like to come. We'll call or text you to set it up.</p>
+          <div class="mt-4 grid gap-4 sm:grid-cols-2">
+            <label class="block font-medium">Day you'd like <span class="font-normal text-mute">(optional)</span><input class="field mt-1.5" id="ask-date" type="date" /></label>
+            <label class="block font-medium">Time of day
+              <select class="field mt-1.5" id="ask-time">
+                {Object.entries(TIME_OF_DAY).map(([v, l]) => <option value={v}>{l}</option>)}
+              </select>
+            </label>
+          </div>
+          <button id="ask-back" type="button" class="mt-4 min-h-[44px] text-[15px] text-mute underline underline-offset-4">Back to open times</button>
+        </div>
       </fieldset>
 
       <fieldset class="rounded-3xl bg-white p-6 sm:p-8">
@@ -55,7 +69,7 @@ import { MARKETING_CONSENT_TEXT, SMS_CONSENT_TEXT } from '../lib/booking';
         <h2 class="font-display text-2xl font-extrabold">3. Your details</h2>
         <div class="mt-5 grid gap-4 sm:grid-cols-2">
           <label class="block font-medium">First and last name<input class="field mt-1.5" id="f-name" name="name" autocomplete="name" required /><span class="err" data-for="name"></span></label>
-          <label class="block font-medium">Mobile number<input class="field mt-1.5" id="f-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required /><span class="err" data-for="phone"></span></label>
+          <label class="block font-medium">Mobile number<span class="mt-1.5 flex items-stretch"><span class="flex items-center rounded-l-xl border border-r-0 border-line bg-blush px-3 font-semibold text-mute" aria-hidden="true">+1</span><input class="field rounded-l-none" id="f-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="(806) 555-0123" aria-describedby="phone-hint" required /></span><small id="phone-hint" class="mt-1 block font-normal text-mute">Just the 10 digits.</small><span class="err" data-for="phone"></span></label>
           <label class="block font-medium sm:col-span-2">Email <span class="font-normal text-mute">(for your confirmation and calendar invite)</span><input class="field mt-1.5" id="f-email" name="email" type="email" autocomplete="email" /><span class="err" data-for="email"></span></label>
           <label class="block font-medium sm:col-span-2">What's your goal? <span class="font-normal text-mute">(optional)</span><input class="field mt-1.5" id="f-goal" name="goal" maxlength="300" placeholder="e.g. lose inches around my waist before summer" /></label>
           <label class="hidden">Company<input name="company" tabindex="-1" autocomplete="off" /></label>
@@ -82,13 +96,14 @@ import { MARKETING_CONSENT_TEXT, SMS_CONSENT_TEXT } from '../lib/booking';
 
     <section id="done" class="mx-auto max-w-xl px-4 py-14" hidden>
       <div class="overflow-hidden rounded-3xl bg-white">
-        <div class="dusk px-7 py-7"><p class="text-[#ffb3b8]">You're booked</p><h2 id="done-when" class="mt-1 font-display text-3xl font-extrabold wide"></h2></div>
+        <div class="dusk px-7 py-7"><p id="done-kicker" class="text-[#ffb3b8]">You're booked</p><h2 id="done-when" class="mt-1 font-display text-3xl font-extrabold wide"></h2></div>
         <div class="p-7">
           <p id="done-what" class="text-lg font-semibold"></p>
-          <p class="mt-3 text-mute">A confirmation is on its way by text and email. Reminders come the day before and two hours before.</p>
+          <p id="done-next" class="mt-3 text-mute">A confirmation is on its way by text and email. Reminders come the day before and two hours before.</p>
           <p class="mt-3">{site.street}, {site.city} · <a class="text-red-deep underline" href={site.mapsUrl}>Directions</a></p>
           <p id="done-pay" class="mt-3" hidden>You can pay for this session online from your visit page, or at the studio.</p>
-          <a id="done-link" class="btn btn-red mt-6" href="/">View, pay or cancel your visit</a>
+          <a id="done-link" class="btn btn-red mt-6" href="/">View, move or cancel your visit</a>
+          <a id="done-call" class="btn btn-red mt-6" href={site.phoneHref} hidden>Call {site.phone}</a>
         </div>
       </div>
     </section>
@@ -120,6 +135,27 @@ import { MARKETING_CONSENT_TEXT, SMS_CONSENT_TEXT } from '../lib/booking';
   const daysEl = $('#days'), timesEl = $('#times'), msg = $('#avail-msg'), sun = $('#sun');
   const summary = $('#summary'), submit = $<HTMLButtonElement>('#submit'), formMsg = $('#form-msg');
   let selDay = '', selTime = '';
+  let asking = false, finished = false, beaconPhone = '';
+  const ask = $('#ask'), askToggle = $<HTMLButtonElement>('#ask-toggle');
+  const askDate = $<HTMLInputElement>('#ask-date'), askTime = $<HTMLSelectElement>('#ask-time');
+  const todayISO = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
+  askDate.min = todayISO;
+  const setAsking = (on: boolean) => {
+    asking = on; ask.hidden = !on; askToggle.hidden = on;
+    askToggle.setAttribute('aria-expanded', String(on));
+    update();
+  };
+  askToggle.addEventListener('click', () => { setAsking(true); if (selDay && !askDate.value) askDate.value = selDay; askDate.focus(); });
+  $('#ask-back').addEventListener('click', () => setAsking(false));
+  askDate.addEventListener('change', update); askTime.addEventListener('change', update);
+
+  // Phone: "+1" is shown for them; format as they type and drop a pasted +1 or leading 1.
+  const phoneEl = $<HTMLInputElement>('#f-phone');
+  const digits = (v: string) => { let d = v.replace(/\D/g, ''); if (d.length === 11 && d.startsWith('1')) d = d.slice(1); return d.slice(0, 10); };
+  phoneEl.addEventListener('input', () => {
+    const d = digits(phoneEl.value);
+    phoneEl.value = d.length > 6 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : d.length > 3 ? `(${d.slice(0, 3)}) ${d.slice(3)}` : d;
+  });
   let data: { date: string; times: string[] }[] = [];
   let duration = 45;
 
@@ -171,8 +207,19 @@ import { MARKETING_CONSENT_TEXT, SMS_CONSENT_TEXT } from '../lib/booking';
     }
   }
 
+  function askLabel() {
+    const day = askDate.value ? (() => { const l = dayLabel(askDate.value); return `${l.wd}, ${l.md}`; })() : 'Any day';
+    return `${day}, ${askTime.options[askTime.selectedIndex].text.toLowerCase()}`;
+  }
+
   function update() {
     moveSun(selTime || undefined);
+    if (asking) {
+      submit.disabled = false; submit.textContent = 'Send request';
+      summary.textContent = `Request: ${askLabel()}`;
+      return;
+    }
+    submit.textContent = 'Book it';
     const ready = !!selTime;
     submit.disabled = !ready;
     if (ready) {
@@ -190,12 +237,15 @@ import { MARKETING_CONSENT_TEXT, SMS_CONSENT_TEXT } from '../lib/booking';
       if (!r.ok) throw new Error(j.error);
       data = j.days; duration = j.duration;
       if (!data.find((d) => d.date === selDay && d.times.length)) selDay = data.find((d) => d.times.length)?.date ?? '';
-      msg.textContent = data.some((d) => d.times.length) ? '' : 'No open times in the next few weeks. Please call the studio.';
+      const any = data.some((d) => d.times.length);
+      msg.textContent = any ? '' : 'Every time in the next few weeks is taken. Tell us when you\'d like to come below, and we\'ll fit you in.';
+      if (!any) setAsking(true);
     } catch (e: any) {
       data = [];
       msg.innerHTML = '';
-      msg.append(`${e?.message || 'Online booking is not available right now.'} Call `);
-      const a = document.createElement('a'); a.href = 'tel:+18062724000'; a.className = 'text-red-deep underline'; a.textContent = '(806) 272-4000'; msg.append(a, ' to book.');
+      msg.append('Open times won\'t load right now. Send us your details below and we\'ll call or text to book you, or call ');
+      const a = document.createElement('a'); a.href = 'tel:+18062724000'; a.className = 'text-red-deep underline'; a.textContent = '(806) 272-4000'; msg.append(a, '.');
+      setAsking(true);
     }
     renderDays(); renderTimes(); update();
   }
@@ -206,45 +256,92 @@ import { MARKETING_CONSENT_TEXT, SMS_CONSENT_TEXT } from '../lib/booking';
     if (t.name === 'kind' || t.name === 'area') load();
   });
 
+  const fields = () => {
+    const f = new FormData(form);
+    return {
+      service: service(), name: f.get('name'), phone: f.get('phone'), email: f.get('email'), goal: f.get('goal'),
+      smsConsent: (document.getElementById('f-sms') as HTMLInputElement).checked,
+      marketingConsent: (document.getElementById('f-mkt') as HTMLInputElement).checked, company: f.get('company'),
+      touch: (window as any).mbsTouch?.() ?? {},
+    };
+  };
+  const serviceName = (k: string) => k === 'assessment' ? 'Free assessment & demo' : k === 'session-full' ? 'Full-body session' : 'Targeted session';
+
+  function showDone(o: { kicker: string; when: string; next: string; link?: string; call?: boolean }) {
+    finished = true;
+    form.hidden = true;
+    ($('#done') as HTMLElement).hidden = false;
+    $('#done-kicker').textContent = o.kicker;
+    $('#done-when').textContent = o.when;
+    $('#done-what').textContent = serviceName(service());
+    $('#done-next').textContent = o.next;
+    const link = $<HTMLAnchorElement>('#done-link');
+    link.hidden = !o.link; if (o.link) link.href = o.link;
+    ($('#done-call') as HTMLElement).hidden = !o.call;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function post(url: string, body: unknown) {
+    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    return { r, j: await r.json().catch(() => ({})) };
+  }
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     formMsg.textContent = '';
     document.querySelectorAll('.err').forEach((el) => (el.textContent = ''));
-    const f = new FormData(form);
-    submit.disabled = true; submit.textContent = 'Booking…';
+    const wasAsking = asking;
+    submit.disabled = true; submit.textContent = wasAsking ? 'Sending…' : 'Booking…';
     try {
-      const r = await fetch('/api/book', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          service: service(), start: selTime, name: f.get('name'), phone: f.get('phone'), email: f.get('email'),
-          goal: f.get('goal'), payType: 'auto', smsConsent: (document.getElementById('f-sms') as HTMLInputElement).checked,
-          marketingConsent: (document.getElementById('f-mkt') as HTMLInputElement).checked, company: f.get('company'),
-          touch: (window as any).mbsTouch?.() ?? {},
-        }),
-      });
-      const j = await r.json();
+      const { r, j } = wasAsking
+        ? await post('/api/request', { ...fields(), kind: 'time_request', preferredDate: askDate.value, preferredTime: askTime.value })
+        : await post('/api/book', { ...fields(), start: selTime, payType: 'auto' });
       if (!r.ok) {
-        formMsg.textContent = j.error ?? 'Something went wrong.';
+        formMsg.textContent = j.error ?? 'Something went wrong. Please call (806) 272-4000.';
         for (const [k, v] of Object.entries(j.fields ?? {})) { const el = document.querySelector(`.err[data-for="${k}"]`); if (el) el.textContent = String(v); }
+        if (j.fields) (document.querySelector('.err:not(:empty)')?.closest('label')?.querySelector('input') as HTMLInputElement | null)?.focus();
         if (j.code === 'slot_taken') await load();
         return;
       }
-      const l = dayLabel(selDay);
-      form.hidden = true;
-      ($('#done') as HTMLElement).hidden = false;
-      $('#done-when').textContent = `${l.wd}, ${l.md} at ${timeLabel(selTime)}`;
       const kind = service();
-      $('#done-what').textContent = kind === 'assessment' ? 'Free assessment & demo' : kind === 'session-full' ? 'Full-body session' : 'Targeted session';
-      if (j.token) ($('#done-link') as HTMLAnchorElement).href = `/visit/${j.token}`;
+      if (wasAsking) {
+        showDone({ kicker: 'Request sent', when: askLabel(), next: 'We\'ll call or text you during studio hours, Monday to Thursday, to set your time. If you gave an email, a copy is on its way.', call: true });
+        (window as any).mbsTrack?.('lead', { service: kind });
+        return;
+      }
+      const l = dayLabel(selDay);
+      const when = `${l.wd}, ${l.md} at ${timeLabel(selTime)}`;
+      if (j.requested) {
+        showDone({ kicker: 'Request received', when, next: 'Online booking didn\'t finish on our side, so we saved your details and this time. We\'ll call or text to confirm it. You don\'t need to book again.', call: true });
+        (window as any).mbsTrack?.('lead', { service: kind });
+        return;
+      }
+      showDone({ kicker: 'You\'re booked', when, next: 'A confirmation is on its way by text and email. Reminders come the day before and two hours before.', link: j.token ? `/visit/${j.token}` : undefined });
       ($('#done-pay') as HTMLElement).hidden = !j.payOnline;
       (window as any).mbsTrack?.('book', { service: kind, value: kind === 'assessment' ? 0 : 60 });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch {
-      formMsg.textContent = 'Could not reach the studio. Check your connection, or call (806) 272-4000.';
+      formMsg.textContent = 'Could not reach the studio. Check your connection and try again, or call (806) 272-4000.';
     } finally {
-      submit.disabled = !selTime; submit.textContent = 'Book it';
+      if (!finished) update();
     }
   });
+
+  // Someone who typed a name and mobile number and then leaves without booking: save it quietly
+  // so the studio can give them a call. Dropped automatically if they book.
+  function saveUnfinished() {
+    if (finished) return;
+    const f = fields();
+    const d = digits(String(f.phone ?? ''));
+    if (String(f.name ?? '').trim().length < 2 || d.length !== 10 || d === beaconPhone) return;
+    beaconPhone = d;
+    const note = selTime ? `Was looking at ${dayLabel(selDay).wd} ${dayLabel(selDay).md} ${timeLabel(selTime)}` : String(f.goal ?? '');
+    const body = JSON.stringify({ ...f, kind: 'unfinished', note, preferredDate: selTime ? selDay : '', preferredTime: 'any' });
+    if (!navigator.sendBeacon?.('/api/request', new Blob([body], { type: 'text/plain' }))) {
+      fetch('/api/request', { method: 'POST', body, keepalive: true }).catch(() => {});
+    }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveUnfinished(); });
+  window.addEventListener('pagehide', saveUnfinished);
 
   const params = new URLSearchParams(location.search);
   if (params.get('visit') === 'session') {

@@ -1,8 +1,9 @@
 ---
 import StudioShell from '../../components/StudioShell.astro';
 import { q } from '../../lib/db';
-import { BookingError, cancelAppointment, createBooking, listServices, setStatus } from '../../lib/booking';
-import { notifyStudio, sendConfirmation } from '../../lib/notify';
+import { BookingError, cancelAppointment, createBooking, listServices, rescheduleAppointment, setStatus } from '../../lib/booking';
+import { openRequestCount, preferenceLabel, requestsForDay, studioHHMM } from '../../lib/requests';
+import { notifyStudio, sendCancellation, sendConfirmation } from '../../lib/notify';
 import { addDays, fmtDay, fmtTime, isDate, studioDate, studioInstant, toMinutes, TZ } from '../../lib/time';
 import { cleanText, isEmail, money, normalizePhone, prettyPhone } from '../../lib/validate';
 import { USES_SESSION } from '../../lib/plans';
@@ -19,7 +20,26 @@ if (Astro.request.method === 'POST') {
   const action = String(f.get('action'));
   const id = String(f.get('id') ?? '');
   try {
-    if (action === 'cancel') { await cancelAppointment(id, { staffId: staff.id }); flash = 'Visit cancelled. Reminders stopped.'; }
+    if (action === 'cancel') {
+      const a = await cancelAppointment(id, { staffId: staff.id });
+      if (a) {
+        const c = (await q<any>(`select c.*, s.name service_name, s.duration_min from clients c, services s where c.id = $1 and s.id = $2`, [a.client_id, a.service_id]))[0];
+        const info = { appointmentId: a.id, clientId: c.id, clientName: c.name, phone: c.phone, email: c.email, serviceName: c.service_name,
+          start: new Date(a.starts_at), durationMin: c.duration_min, manageToken: a.manage_token };
+        if (f.get('notify') === 'on' && new Date(a.starts_at) > new Date()) await sendCancellation(info, !!c.sms_consent_at && !c.sms_opted_out_at);
+        const waiting = await requestsForDay(studioDate(info.start));
+        flash = 'Visit cancelled. Reminders stopped.' + (waiting.length ? ` Asked for this day and still waiting: ${waiting.map((w) => `${w.name} ${prettyPhone(w.phone)} (${preferenceLabel(w)})`).join('; ')}.` : '');
+      }
+    }
+    else if (action === 'move') {
+      const date = String(f.get('date')), time = String(f.get('time'));
+      if (!isDate(date) || !/^\d{2}:\d{2}$/.test(time)) throw new BookingError('invalid', 'Pick a date and time to move it to.');
+      const r = await rescheduleAppointment(id, studioInstant(date, toMinutes(time)), { source: 'studio', staffId: staff.id, override: f.get('override') === 'on' && staff.role !== 'staff' });
+      const info = { appointmentId: id, clientId: r.client.id, clientName: r.client.name, phone: r.client.phone, email: r.client.email, serviceName: r.service.name,
+        start: new Date(r.appointment.starts_at), durationMin: r.service.duration_min, manageToken: r.appointment.manage_token };
+      if (f.get('notify') === 'on') await sendConfirmation(info, !!r.client.sms_consent_at && !r.client.sms_opted_out_at, 'moved').catch(() => {});
+      flash = `Moved ${r.client.name} to ${fmtDay(info.start)} at ${fmtTime(info.start)}.`;
+    }
     else if (['checked_in', 'completed', 'no_show', 'booked'].includes(action)) { await setStatus(id, action as any, staff.id); flash = 'Updated.'; }
     else if (action === 'book') {
       const date = String(f.get('date')), time = String(f.get('time'));
@@ -38,6 +58,9 @@ if (Astro.request.method === 'POST') {
         serviceName: r.service.name, start: new Date(r.appointment.starts_at), durationMin: r.service.duration_min, manageToken: r.appointment.manage_token };
       if (f.get('notify') === 'on') await sendConfirmation(info, !!r.client.sms_consent_at && !r.client.sms_opted_out_at).catch(() => {});
       await q(`insert into audit_log (staff_id, action, detail) values ($1,'book',$2)`, [staff.id, { appointment: r.appointment.id }]);
+      // Booked from the requests list: that request is answered even if the number was corrected.
+      const reqId = String(f.get('request') ?? '');
+      if (/^[0-9a-f-]{36}$/.test(reqId)) await q(`update booking_requests set status = 'booked', appointment_id = $2, handled_by = $3, handled_at = now(), updated_at = now() where id = $1 and status = 'open'`, [reqId, r.appointment.id, staff.id]);
       flash = `Booked ${r.client.name}, ${fmtDay(info.start)} at ${fmtTime(info.start)}.${r.appointment.client_plan_id ? ` Uses their ${r.appointment.pay_type === 'plan' ? 'plan' : 'membership'}.` : r.appointment.pay_type === 'single' ? ' Pay per visit.' : ''}`;
     }
   } catch (e: any) {
@@ -47,8 +70,14 @@ if (Astro.request.method === 'POST') {
 }
 
 const services = await listServices(false);
-const pre = /^[0-9a-f-]{36}$/.test(Astro.url.searchParams.get('client') ?? '')
+const reqParam = Astro.url.searchParams.get('request') ?? '';
+const req = /^[0-9a-f-]{36}$/.test(reqParam) && !flash
+  ? (await q<any>(`select *, to_char(preferred_date,'YYYY-MM-DD') preferred_date from booking_requests where id = $1 and status = 'open'`, [reqParam]))[0] ?? null : null;
+const pre = req ? { name: req.name, phone: req.phone, email: req.email, sms_consent_at: req.sms_consent, service_id: req.service_id, goal: req.note,
+    time: /^\d{2}:\d{2}$/.test(req.preferred_time) ? req.preferred_time : '' }
+  : /^[0-9a-f-]{36}$/.test(Astro.url.searchParams.get('client') ?? '')
   ? (await q<any>('select name, phone, email, sms_consent_at from clients where id = $1', [Astro.url.searchParams.get('client')]))[0] ?? null : null;
+const waitingCount = await openRequestCount();
 const hours = (await q<any>('select opens, closes from business_hours where weekday = extract(dow from $1::date)', [day]))[0];
 const closure = (await q<any>('select reason from closures where day = $1', [day]))[0];
 const appts = await q<any>(
@@ -94,6 +123,7 @@ const payLabel: Record<string, string> = { free: 'Free', single: 'Single', plan:
 
   {flash && <p class="mt-4 rounded-2xl bg-[#e8f5ee] p-3 text-[#174d31]" role="status">{flash}</p>}
   {error && <p class="mt-4 rounded-2xl bg-[#fde8ea] p-3 text-red-deep" role="alert">{error}</p>}
+  {waitingCount > 0 && !req && <p class="mt-4 rounded-2xl bg-[#fff2f3] p-3"><b>{waitingCount} {waitingCount === 1 ? 'person is' : 'people are'} waiting for a call back</b> to book. <a class="font-semibold text-red-deep underline" href="/studio/requests">See booking requests</a></p>}
   {closure && <p class="mt-4 rounded-2xl bg-[#fdf0e6] p-3">Closed: {closure.reason || 'studio closure'}</p>}
   {!hours?.opens && !closure && <p class="mt-4 rounded-2xl bg-[#fdf0e6] p-3">The studio is normally closed on this day.</p>}
 
@@ -134,7 +164,21 @@ const payLabel: Record<string, string> = { free: 'Free', single: 'Single', plan:
                 {a.status === 'booked' && <button class="sbtn" name="action" value="no_show">Missed</button>}
                 {a.status !== 'booked' && <button class="sbtn" name="action" value="booked">Undo</button>}
                 {(a.status === 'booked' || a.status === 'checked_in') && <button class="sbtn text-red-deep" name="action" value="cancel">Cancel</button>}
+                {a.status === 'booked' && <input type="hidden" name="notify" value="on" />}
               </form>
+            )}
+            {a.status === 'booked' && (
+              <details class="md:col-span-3">
+                <summary class="cursor-pointer text-[15px] font-semibold text-red-deep">Move to another time</summary>
+                <form method="post" class="mt-2 flex flex-wrap items-end gap-2">
+                  <input type="hidden" name="id" value={a.id} /><input type="hidden" name="action" value="move" />
+                  <label class="text-[14px] font-medium">Date<input class="field mt-1" type="date" name="date" value={day} required /></label>
+                  <label class="text-[14px] font-medium">Time<input class="field mt-1" type="time" name="time" step="900" min="06:00" max="20:00" value={studioHHMM(new Date(a.starts_at))} required /></label>
+                  <label class="flex items-center gap-2 text-[14px]"><input type="checkbox" name="notify" checked class="h-5 w-5 accent-[#e0262f]" /> Send them the new time</label>
+                  {staff.role !== 'staff' && <label class="flex items-center gap-2 text-[14px]"><input type="checkbox" name="override" class="h-5 w-5 accent-[#e0262f]" /> Allow outside hours</label>}
+                  <button class="sbtn" type="submit">Move</button>
+                </form>
+              </details>
             )}
           </li>
         ))}
@@ -143,20 +187,22 @@ const payLabel: Record<string, string> = { free: 'Free', single: 'Single', plan:
 
     <section class="rounded-3xl bg-white p-5" id="new">
       <h2 class="font-display text-xl font-extrabold">New booking</h2>
+      {req && <p class="mt-2 rounded-2xl bg-[#fff2f3] p-3 text-[15px]">Booking from a request: <b>{req.name}</b> wants {preferenceLabel(req)}.{req.note ? ` Note: ${req.note}` : ''}</p>}
       <form method="post" class="mt-3 grid gap-3 sm:grid-cols-2">
         <input type="hidden" name="action" value="book" />
+        {req && <input type="hidden" name="request" value={req.id} />}
         <label class="block text-[15px] font-medium sm:col-span-2">Visit
-          <select class="field mt-1" name="service">{services.map((s) => <option value={s.id}>{s.name} · {s.duration_min} min · {money(s.price_cents)}</option>)}</select>
+          <select class="field mt-1" name="service">{services.map((s) => <option value={s.id} selected={pre?.service_id === s.id}>{s.name} · {s.duration_min} min · {money(s.price_cents)}</option>)}</select>
         </label>
         <label class="block text-[15px] font-medium">Date<input class="field mt-1" type="date" name="date" value={day} required /></label>
-        <label class="block text-[15px] font-medium">Time<input class="field mt-1" type="time" name="time" step="900" min="06:00" max="20:00" required /></label>
+        <label class="block text-[15px] font-medium">Time<input class="field mt-1" type="time" name="time" step="900" min="06:00" max="20:00" value={pre?.time ?? ''} required /></label>
         <label class="block text-[15px] font-medium">Name<input class="field mt-1" name="name" value={pre?.name ?? ''} required /></label>
         <label class="block text-[15px] font-medium">Mobile<input class="field mt-1" name="phone" type="tel" value={pre ? prettyPhone(pre.phone) : ''} required /></label>
         <label class="block text-[15px] font-medium sm:col-span-2">Email<input class="field mt-1" name="email" type="email" value={pre?.email ?? ''} /></label>
         <label class="block text-[15px] font-medium">Paying
           <select class="field mt-1" name="payType"><option value="auto">Use their plan if they have one</option><option value="single">Pay per visit</option></select>
         </label>
-        <label class="block text-[15px] font-medium">Goal<input class="field mt-1" name="goal" /></label>
+        <label class="block text-[15px] font-medium">Goal<input class="field mt-1" name="goal" value={pre?.goal ?? ''} /></label>
         <label class="flex items-start gap-2 text-[15px] sm:col-span-2"><input type="checkbox" name="sms" checked={!!pre?.sms_consent_at} class="mt-1 h-5 w-5 accent-[#e0262f]" /> Client agreed to text reminders</label>
         <label class="flex items-start gap-2 text-[15px] sm:col-span-2"><input type="checkbox" name="notify" checked class="mt-1 h-5 w-5 accent-[#e0262f]" /> Send confirmation now</label>
         {staff.role !== 'staff' && <label class="flex items-start gap-2 text-[15px] sm:col-span-2"><input type="checkbox" name="override" class="mt-1 h-5 w-5 accent-[#e0262f]" /> Allow outside normal hours</label>}

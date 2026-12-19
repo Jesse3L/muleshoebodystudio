@@ -7,15 +7,16 @@ import { cleanText, isEmail, normalizePhone } from '../../lib/validate';
 import { cleanTouch } from '../../lib/clients';
 import { allow, clientIp } from '../../lib/rate';
 import { stripeConfigured } from '../../lib/stripe';
+import { acknowledgeRequest, notifyStudioOfRequest, saveRequest, SERVICE_IDS, studioHHMM, type NewRequest } from '../../lib/requests';
+import { studioDate } from '../../lib/time';
+import { site } from '../../site';
 
 export const prerender = false;
 
 export const POST: APIRoute = async ({ request, clientAddress }) => {
-  if (!dbConfigured()) return json({ error: 'Online booking is not set up yet. Please call the studio.' }, 503);
   let body: any;
   try { body = await request.json(); } catch { return json({ error: 'Bad request' }, 400); }
   if (body.company) return json({ ok: true, token: null }); // honeypot: pretend success
-  if (!(await allow('book:' + clientIp(request, clientAddress), 12, 60))) return json({ error: 'Too many attempts. Please call the studio to book.' }, 429);
 
   const name = cleanText(body.name, 80);
   const phone = normalizePhone(body.phone);
@@ -27,6 +28,26 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   if (email && !isEmail(email)) errors.email = 'That email doesn\'t look right.';
   if (Number.isNaN(start.getTime())) errors.start = 'Please pick a time.';
   if (Object.keys(errors).length) return json({ error: 'Please check the highlighted fields.', fields: errors }, 422);
+
+  // If booking breaks on our side, the person is never lost: their details and chosen time are
+  // saved as a request (or emailed to the studio if even that fails) and they're told we'll confirm.
+  const fallback = async () => {
+    const r: NewRequest = {
+      kind: 'fallback', name, phone: phone!, email: email || null, serviceId: SERVICE_IDS.has(body.service) ? body.service : null,
+      preferredDate: studioDate(start), preferredTime: studioHHMM(start), note: cleanText(body.goal, 300),
+      smsConsent: body.smsConsent === true, touch: cleanTouch(body.touch),
+    };
+    const saved = dbConfigured() ? await saveRequest(r).then(() => true, (e) => { console.error('fallback save', e); return false; }) : false;
+    const told = await notifyStudioOfRequest(r).catch(() => false);
+    if (!saved && !told) return json({ error: `Online booking isn't working right now. Please call ${site.phone} to book.` }, 503);
+    await acknowledgeRequest(r).catch(() => {});
+    return json({ ok: true, requested: true }, 202);
+  };
+
+  if (!dbConfigured()) return fallback();
+  try {
+    if (!(await allow('book:' + clientIp(request, clientAddress), 12, 60))) return json({ error: 'Too many attempts. Please call the studio to book.' }, 429);
+  } catch (e) { console.error(e); return fallback(); }
 
   try {
     const r = await createBooking({
@@ -46,6 +67,6 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   } catch (e) {
     if (e instanceof BookingError) return json({ error: e.message, code: e.code }, 409);
     console.error(e);
-    return json({ error: 'Something went wrong. Please call the studio.' }, 500);
+    return fallback();
   }
 };
