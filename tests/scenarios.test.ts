@@ -246,10 +246,10 @@ run('booking scenarios', () => {
     const realFetch = globalThis.fetch;
     beforeEach(() => {
       sent = [];
-      Object.assign(process.env, { TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 't', TWILIO_MESSAGING_SERVICE_SID: 'MG1', RESEND_API_KEY: 'r', EMAIL_FROM: 'x@example.com' });
+      Object.assign(process.env, { TWILIO_ACCOUNT_SID: 'AC' + 'a'.repeat(32), TWILIO_API_KEY_SID: 'SK' + 'c'.repeat(32), TWILIO_API_KEY_SECRET: 's'.repeat(32), TWILIO_MESSAGING_SERVICE_SID: 'MG' + 'b'.repeat(32), RESEND_API_KEY: 'r', EMAIL_FROM: 'x@example.com' });
       globalThis.fetch = (async (url: any, init: any) => { sent.push({ url: String(url), body: String(init?.body ?? '') }); return new Response(JSON.stringify({ sid: 'SM1', id: 'e1' }), { status: 200 }); }) as any;
     });
-    afterAll(() => { globalThis.fetch = realFetch; for (const k of ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_MESSAGING_SERVICE_SID', 'RESEND_API_KEY', 'EMAIL_FROM']) delete process.env[k]; });
+    afterAll(() => { globalThis.fetch = realFetch; for (const k of ['TWILIO_ACCOUNT_SID', 'TWILIO_API_KEY_SID', 'TWILIO_API_KEY_SECRET', 'TWILIO_MESSAGING_SERVICE_SID', 'RESEND_API_KEY', 'EMAIL_FROM']) delete process.env[k]; });
     const staffId = async () => (await db.q(`insert into staff (email, name, role, password_hash) values ('m'||gen_random_uuid()||'@x.com','Mindy','staff','x') returning id`))[0].id;
 
     it('18. Mindy texts a client who agreed to texts; it shows in their conversation with an opt-out line the first time only', async () => {
@@ -262,6 +262,24 @@ run('booking scenarios', () => {
       const convo = await texting.conversation(c.id);
       expect(convo.map((m: any) => m.body)).toEqual(['See you Monday! Reply STOP to opt out.', 'Running 5 min late?']);
       expect(sent.filter((x) => x.url.includes('twilio')).length).toBe(2);
+      // placeholders count as not set up
+      process.env.TWILIO_API_KEY_SID = 'paste-here';
+      const notify = await import('../src/lib/notify');
+      expect(notify.smsConfigured()).toBe(false);
+      process.env.TWILIO_API_KEY_SID = 'SK' + 'c'.repeat(32);
+      // studio number shares a Messaging Service with another business: a From number wins,
+      // and a placeholder or missing service SID does not switch texting off
+      process.env.TWILIO_MESSAGING_SERVICE_SID = 'paste-here';
+      process.env.TWILIO_FROM = '+18062554200';
+      expect(notify.smsConfigured()).toBe(true);
+      await texting.sendStaffText(c, 'From check', sid);
+      const last = sent.filter((x) => x.url.includes('twilio')).pop()!;
+      expect(last.body).toContain('From=%2B18062554200');
+      expect(last.body).not.toContain('MessagingServiceSid');
+      delete process.env.TWILIO_MESSAGING_SERVICE_SID;
+      expect(notify.smsConfigured()).toBe(true);
+      delete process.env.TWILIO_FROM;
+      process.env.TWILIO_MESSAGING_SERVICE_SID = 'MG' + 'b'.repeat(32);
     });
 
     it('19. no texts to someone without consent or who replied STOP', async () => {
