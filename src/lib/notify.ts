@@ -8,10 +8,19 @@ const env = (k: string) => process.env[k] ?? '';
 export const siteUrl = () => (env('SITE_URL') || site.url).replace(/\/$/, '');
 
 export function emailConfigured() { return !!(env('RESEND_API_KEY') && env('EMAIL_FROM')); }
-/** Real Twilio keys only: placeholder values (e.g. "paste-here") count as not set up, so nothing tries to send. */
+/**
+ * Sending uses a Twilio API key (TWILIO_API_KEY_SID + TWILIO_API_KEY_SECRET, Twilio's recommendation) or, if none,
+ * the Auth Token. Placeholder values (e.g. "paste-here") count as not set up, so nothing tries to send.
+ */
+function twilioLogin(): [string, string] | null {
+  const keySid = env('TWILIO_API_KEY_SID'), keySecret = env('TWILIO_API_KEY_SECRET');
+  if (/^SK[0-9a-f]{32}$/i.test(keySid) && keySecret.length >= 32) return [keySid, keySecret];
+  if (env('TWILIO_AUTH_TOKEN').length >= 32 && /^[0-9a-f]{32}$/i.test(env('TWILIO_AUTH_TOKEN'))) return [env('TWILIO_ACCOUNT_SID'), env('TWILIO_AUTH_TOKEN')];
+  return null;
+}
 export function smsConfigured() {
   const sid = env('TWILIO_ACCOUNT_SID'), svc = env('TWILIO_MESSAGING_SERVICE_SID'), from = env('TWILIO_FROM');
-  return /^AC[0-9a-f]{32}$/i.test(sid) && env('TWILIO_AUTH_TOKEN').length >= 32 && (/^MG[0-9a-f]{32}$/i.test(svc) || /^\+1\d{10}$/.test(from));
+  return /^AC[0-9a-f]{32}$/i.test(sid) && !!twilioLogin() && (/^MG[0-9a-f]{32}$/i.test(svc) || /^\+1\d{10}$/.test(from));
 }
 
 interface Ctx { appointmentId?: string; clientId?: string; kind: string }
@@ -45,7 +54,7 @@ export async function sendSms(to: string, body: string, ctx: Ctx) {
   const sid = env('TWILIO_ACCOUNT_SID');
   const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
     method: 'POST',
-    headers: { Authorization: 'Basic ' + Buffer.from(`${sid}:${env('TWILIO_AUTH_TOKEN')}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
+    headers: { Authorization: 'Basic ' + Buffer.from(twilioLogin()!.join(':')).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
     body: form,
   });
   const res: any = await r.json().catch(() => ({}));

@@ -8,6 +8,8 @@ export const prerender = false;
 
 // Twilio calls this when someone texts the studio number. Set it as the Messaging Service's
 // incoming-message webhook: https://muleshoebodystudio.com/api/twilio/inbound (HTTP POST).
+// Twilio signs these webhooks with the account's Auth Token, so TWILIO_AUTH_TOKEN is still needed here even
+// when sending uses an API key.
 const STOP = /^\s*(stop|stopall|unsubscribe|cancel|end|quit|optout|revoke)\s*$/i;
 const START = /^\s*(start|unstop|yes|subscribe)\s*$/i;
 
