@@ -15,6 +15,7 @@ let time: typeof import('../src/lib/time');
 let bookApi: typeof import('../src/pages/api/book');
 let requestApi: typeof import('../src/pages/api/request');
 let moveApi: typeof import('../src/pages/api/reschedule');
+let texting: typeof import('../src/lib/texting');
 
 // beacon = true sends it the way the browser's sendBeacon does (text/plain)
 const call = (mod: { POST: any }, body: unknown, beacon = false) =>
@@ -46,6 +47,7 @@ run('booking scenarios', () => {
     bookApi = await import('../src/pages/api/book');
     requestApi = await import('../src/pages/api/request');
     moveApi = await import('../src/pages/api/reschedule');
+    texting = await import('../src/lib/texting');
   });
   beforeEach(async () => {
     await db.q(`truncate booking_requests, appointment_spots, scheduled_messages, message_log, payments, client_plans, appointments, clients, rate_hits, audit_log, outreach_log cascade`);
@@ -237,5 +239,50 @@ run('booking scenarios', () => {
       globalThis.fetch = realFetch;
       delete process.env.STUDIO_NOTIFY_EMAIL; delete process.env.RESEND_API_KEY; delete process.env.EMAIL_FROM;
     }
+  });
+
+  describe('staff texting', () => {
+    let sent: { url: string; body: string }[] = [];
+    const realFetch = globalThis.fetch;
+    beforeEach(() => {
+      sent = [];
+      Object.assign(process.env, { TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 't', TWILIO_MESSAGING_SERVICE_SID: 'MG1', RESEND_API_KEY: 'r', EMAIL_FROM: 'x@example.com' });
+      globalThis.fetch = (async (url: any, init: any) => { sent.push({ url: String(url), body: String(init?.body ?? '') }); return new Response(JSON.stringify({ sid: 'SM1', id: 'e1' }), { status: 200 }); }) as any;
+    });
+    afterAll(() => { globalThis.fetch = realFetch; for (const k of ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_MESSAGING_SERVICE_SID', 'RESEND_API_KEY', 'EMAIL_FROM']) delete process.env[k]; });
+    const staffId = async () => (await db.q(`insert into staff (email, name, role, password_hash) values ('m'||gen_random_uuid()||'@x.com','Mindy','staff','x') returning id`))[0].id;
+
+    it('18. Mindy texts a client who agreed to texts; it shows in their conversation with an opt-out line the first time only', async () => {
+      const day = openDay();
+      const c = (await book({ start: at(day, '09:00'), n: 18 })).client;
+      const sid = await staffId();
+      await db.q(`delete from message_log`);
+      await texting.sendStaffText(c, 'See you Monday!', sid);
+      await texting.sendStaffText(c, 'Running 5 min late?', sid);
+      const convo = await texting.conversation(c.id);
+      expect(convo.map((m: any) => m.body)).toEqual(['See you Monday! Reply STOP to opt out.', 'Running 5 min late?']);
+      expect(sent.filter((x) => x.url.includes('twilio')).length).toBe(2);
+    });
+
+    it('19. no texts to someone without consent or who replied STOP', async () => {
+      const sid = await staffId();
+      const c = (await db.q(`insert into clients (name, phone) values ('No Consent','+18065559001') returning *`))[0];
+      await expect(texting.sendStaffText(c, 'hi there', sid)).rejects.toThrow(/agreed to texts/);
+      const s = (await db.q(`insert into clients (name, phone, sms_consent_at, sms_opted_out_at) values ('Stopped','+18065559002', now(), now()) returning *`))[0];
+      await expect(texting.sendStaffText(s, 'hi there', sid)).rejects.toThrow(/STOP/);
+      expect(sent.length).toBe(0);
+    });
+
+    it('20. review requests: text with follow-up consent, email otherwise, never twice in 90 days', async () => {
+      const sid = await staffId();
+      await expect(texting.requestReview({ id: 'x' } as any, sid)).rejects.toThrow(/review link/);
+      await texting.saveReviewLinks({ google: 'https://g.page/r/test/review', facebook: '' });
+      const t = (await db.q(`insert into clients (name, phone, sms_consent_at, marketing_consent_at) values ('Text Me','+18065559003', now(), now()) returning *`))[0];
+      expect(await texting.requestReview(t, sid)).toMatch(/texted/);
+      await expect(texting.requestReview(t, sid)).rejects.toThrow(/90 days/);
+      const e = (await db.q(`insert into clients (name, phone, email, sms_consent_at) values ('Email Me','+18065559004','e@example.com', now()) returning *`))[0];
+      expect(await texting.requestReview(e, sid)).toMatch(/emailed/);
+      expect(sent.find((x) => x.url.includes('resend'))!.body).toContain('g.page/r/test/review');
+    });
   });
 });

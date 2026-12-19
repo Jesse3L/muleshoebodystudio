@@ -6,6 +6,7 @@ import { cancelMembership, checkoutUrl, createPendingPlan, PayError, recordManua
 import { payUrl, sendPayLink, smsConfigured, emailConfigured } from '../../../lib/notify';
 import { MARKETING_CONSENT_TEXT, SMS_CONSENT_TEXT } from '../../../lib/booking';
 import { sourceLabel } from '../../../lib/clients';
+import { canTextOffers, canTextVisit, conversation, requestReview, sendStaffText, templates, TextError } from '../../../lib/texting';
 import { fmtDay, fmtTime, isDate, studioDate } from '../../../lib/time';
 import { cleanText, isEmail, money, normalizePhone, prettyPhone } from '../../../lib/validate';
 
@@ -99,13 +100,17 @@ if (Astro.request.method === 'POST') {
       const n = (await q(`update client_plans set status = 'void' where id = $1 and client_id = $2 and status = 'pending' returning id`, [String(f.get('plan')), id])).length;
       await audit('void_plan', { plan: String(f.get('plan')) });
       flash = n ? 'Removed the unpaid plan.' : 'Only unpaid plans can be removed.';
+    } else if (action === 'text' || action === 'review') {
+      const cl = (await q<any>('select * from clients where id = $1', [id]))[0];
+      if (action === 'review') flash = await requestReview(cl, staff.id);
+      else { await sendStaffText(cl, cleanText(f.get('body'), 600), staff.id); flash = 'Text sent.'; }
     } else if (action === 'end_membership' && manager) {
       await cancelMembership(String(f.get('plan')), staff.id);
       flash = 'Membership will end at the close of the month that is already paid for.';
     }
   } catch (e: any) {
-    error = e instanceof PayError ? e.message : 'Something went wrong. Nothing was changed.';
-    if (!(e instanceof PayError)) console.error(e);
+    error = e instanceof PayError || e instanceof TextError ? e.message : 'Something went wrong. Nothing was changed.';
+    if (!(e instanceof PayError) && !(e instanceof TextError)) console.error(e);
   }
 }
 
@@ -119,6 +124,9 @@ const visits = await q<any>(
 const payments = await q<any>(`select x.*, p.name plan_name, s.name staff_name from payments x left join client_plans p on p.id = x.client_plan_id left join staff s on s.id = x.recorded_by where x.client_id = $1 order by x.created_at desc`, [id]);
 const notes = await q<any>(`select n.*, s.name staff_name from client_notes n left join staff s on s.id = n.staff_id where n.client_id = $1 order by n.created_at desc limit 50`, [id]);
 const messages = await q<any>(`select * from message_log where client_id = $1 order by created_at desc limit 25`, [id]);
+const convo = await conversation(id);
+const tpl = await templates(c);
+const textOk = canTextVisit(c) || canTextOffers(c);
 const totalPaid = payments.filter((p) => p.status !== 'failed').reduce((s, p) => s + p.amount_cents - p.refunded_cents, 0);
 const statusLabel: Record<string, string> = { booked: 'Booked', checked_in: 'Here', completed: 'Done', no_show: 'Missed', cancelled: 'Cancelled' };
 const planStatus: Record<string, string> = { pending: 'Waiting for payment', processing: 'Payment processing', active: 'Active', completed: 'Used up', past_due: 'Card declined', cancelled: 'Ended', refunded: 'Refunded' };
@@ -273,6 +281,35 @@ const today = studioDate(new Date());
         </form>
       </section>
 
+      <section class="rounded-3xl bg-white p-5" id="texts">
+        <h2 class="font-display text-xl font-extrabold">Texts</h2>
+        {convo.length === 0 && <p class="mt-2 text-[15px] text-mute">No texts yet.</p>}
+        <ol class="mt-3 space-y-2">
+          {convo.map((m) => (
+            <li class={`max-w-[85%] rounded-2xl px-3 py-2 text-[15px] ${m.kind === 'inbound' ? 'bg-blush' : 'ml-auto bg-[#fde3e5]'}`}>
+              <p class="whitespace-pre-wrap">{m.body}</p>
+              <p class="mt-1 text-[12px] text-mute">{m.kind === 'inbound' ? c.name.split(' ')[0] : m.kind.replaceAll('_', ' ')} · {fmtDay(new Date(m.created_at))}, {fmtTime(new Date(m.created_at))}{m.status !== 'sent' && m.status !== 'received' ? ` · ${m.status}` : ''}</p>
+            </li>
+          ))}
+        </ol>
+        {c.sms_opted_out_at
+          ? <p class="mt-3 text-[15px] text-red-deep">They replied STOP, so no texts can go out. Call them instead.</p>
+          : !textOk
+          ? <p class="mt-3 text-[15px] text-mute">They haven't agreed to texts. Ask them, then tick the box under Contact and follow-up.</p>
+          : (
+            <form method="post" class="mt-4 grid gap-2">
+              <input type="hidden" name="action" value="text" />
+              {tpl.length > 0 && <label class="text-[14px] font-medium">Start from
+                <select class="field mt-1" id="tpl"><option value="">Write my own</option>{tpl.map((t) => <option value={t.text}>{t.label}</option>)}</select>
+              </label>}
+              <label class="text-[14px] font-medium">Message<textarea class="field mt-1 min-h-[96px]" name="body" id="tbody" maxlength="480" required></textarea></label>
+              <p class="text-[13px] text-mute">Sent from the studio texting number. Keep it about visits{canTextOffers(c) ? ', reviews or offers' : ''}{canTextOffers(c) ? '' : '; they agreed to visit texts only, so no offers'}. Never include health details.</p>
+              <button class="btn btn-red self-start">Send text</button>
+            </form>
+          )}
+        <form method="post" class="mt-3"><input type="hidden" name="action" value="review" /><button class="sbtn">Ask for a Google / Facebook review</button></form>
+      </section>
+
       <section class="rounded-3xl bg-white p-5">
         <h2 class="font-display text-xl font-extrabold">Messages sent</h2>
         {messages.length === 0 && <p class="mt-3 text-mute">None yet.</p>}
@@ -283,6 +320,12 @@ const today = studioDate(new Date());
     </div>
   </div>
 </StudioShell>
+
+<script>
+  const tpl = document.getElementById('tpl') as HTMLSelectElement | null;
+  const tbody = document.getElementById('tbody') as HTMLTextAreaElement | null;
+  tpl?.addEventListener('change', () => { if (tbody && tpl.value) { tbody.value = tpl.value; tbody.focus(); } });
+</script>
 
 <style>
   .chip { display: inline-block; border-radius: 999px; padding: .1rem .6rem; font-size: 13px; font-weight: 600; background: var(--color-blush); color: var(--color-ink); }
