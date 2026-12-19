@@ -29,8 +29,8 @@ export const POST: APIRoute = async ({ request }) => {
 
   const from = params.get('From') ?? '', body = (params.get('Body') ?? '').slice(0, 1000);
   const client = (await q<any>('select id, name from clients where phone = $1', [from]))[0];
-  await q(`insert into message_log (client_id, channel, kind, recipient, status, provider_id, error) values ($1,'sms','inbound',$2,'received',$3,$4)`,
-    [client?.id ?? null, from, params.get('MessageSid'), body.slice(0, 500)]).catch(() => {});
+  await q(`insert into message_log (client_id, channel, kind, recipient, status, provider_id, body) values ($1,'sms','inbound',$2,'received',$3,$4)`,
+    [client?.id ?? null, from, params.get('MessageSid'), body]).catch(() => {});
 
   // Twilio handles the STOP/START replies itself; we mirror them so the dashboard and sending logic agree.
   if (STOP.test(body)) { await q('update clients set sms_opted_out_at = now(), marketing_consent_at = null where phone = $1', [from]); return twiml(); }
@@ -39,8 +39,8 @@ export const POST: APIRoute = async ({ request }) => {
   const to = process.env.STUDIO_NOTIFY_EMAIL;
   if (to) {
     const who = client ? `${client.name} (${prettyPhone(from)})` : prettyPhone(from);
-    const link = client ? `<p><a href="${siteUrl()}/studio/clients/${client.id}">Open client</a></p>` : '';
-    await sendEmail(to, `Text from ${who}`, shell('New text message', `<p><b>${esc(who)}</b> wrote:</p><blockquote style="border-left:4px solid #e0262f;margin:0;padding:6px 12px">${esc(body)}</blockquote>${link}<p style="font-size:14px;color:#6d5662">To answer, call them back. (Replies to this email do not go to their phone.)</p>`),
+    const link = client ? `<p><a href="${siteUrl()}/studio/clients/${client.id}#texts">Open their texts</a></p>` : `<p><a href="${siteUrl()}/studio/requests">Open the studio dashboard</a></p>`;
+    await sendEmail(to, `Text from ${who}`, shell('New text message', `<p><b>${esc(who)}</b> wrote:</p><blockquote style="border-left:4px solid #e0262f;margin:0;padding:6px 12px">${esc(body)}</blockquote>${link}<p style="font-size:14px;color:#6d5662">Reply from the studio dashboard (their client page has a text box), or call them. Replies to this email do not go to their phone.</p>`),
       `Text from ${who}: ${body}`, { clientId: client?.id, kind: 'studio_inbound' }).catch(() => {});
   }
   return twiml();

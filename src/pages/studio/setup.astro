@@ -7,6 +7,7 @@ import { cleanText, isEmail, money } from '../../lib/validate';
 import { FOLLOWUPS, followupSettings } from '../../lib/outreach';
 import { stripeConfigured } from '../../lib/stripe';
 import { emailConfigured, smsConfigured } from '../../lib/notify';
+import { isUrl, reviewLinks, saveReviewLinks } from '../../lib/texting';
 
 export const prerender = false;
 const staff = Astro.locals.staff!;
@@ -65,6 +66,11 @@ if (Astro.request.method === 'POST') {
     } else if (action === 'reopen') {
       await q('delete from closures where id = $1', [String(f.get('id'))]);
       flash = 'Day reopened.';
+    } else if (action === 'reviews') {
+      const google = cleanText(f.get('google'), 500), facebook = cleanText(f.get('facebook'), 500);
+      if ((google && !isUrl(google)) || (facebook && !isUrl(facebook))) throw new Error('Paste the full review link, starting with https://');
+      await saveReviewLinks({ google, facebook });
+      flash = 'Review links saved.';
     } else if (action === 'staff' && staff.role === 'owner') {
       const email = cleanText(f.get('email'), 200).toLowerCase(), pw = String(f.get('password') ?? '');
       const role = String(f.get('role'));
@@ -89,6 +95,7 @@ const closures = await q<any>(`select id, to_char(day, 'YYYY-MM-DD') as day, rea
 const team = await q<any>('select id, name, email, role, active from staff order by active desc, name');
 const offers = await q<any>('select * from offers order by sort');
 const fu = await followupSettings();
+const reviews = await reviewLinks();
 const status = [
   ['Card payments (Stripe)', stripeConfigured() && !!process.env.STRIPE_WEBHOOK_SECRET],
   ['Email', emailConfigured()],
@@ -191,6 +198,16 @@ const status = [
         <input type="hidden" name="action" value="followups" />
         {Object.entries(FOLLOWUPS).map(([k, label]) => <label class="flex items-start gap-2 text-[15px]"><input type="checkbox" name={k} checked={fu[k as keyof typeof fu]} class="mt-1 h-5 w-5 flex-none accent-[#e0262f]" /> {label}</label>)}
         <button class="btn btn-red mt-2">Save</button>
+      </form>
+    </section>
+    <section class="rounded-3xl bg-white p-5">
+      <h2 class="font-display text-xl font-extrabold">Review links</h2>
+      <p class="text-[15px] text-mute">Used by "Ask for a review" on the Day view and client pages. In Google Business Profile, use "Ask for reviews" to copy your link. On Facebook, use your page's Reviews tab address.</p>
+      <form method="post" class="mt-3 grid gap-3">
+        <input type="hidden" name="action" value="reviews" />
+        <label class="text-[15px] font-medium">Google review link<input class="field mt-1" name="google" type="url" value={reviews.google} placeholder="https://g.page/r/..." /></label>
+        <label class="text-[15px] font-medium">Facebook review link<input class="field mt-1" name="facebook" type="url" value={reviews.facebook} placeholder="https://www.facebook.com/.../reviews" /></label>
+        <button class="btn btn-red self-start">Save</button>
       </form>
     </section>
     <section class="rounded-3xl bg-white p-5">

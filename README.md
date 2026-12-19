@@ -63,6 +63,10 @@ The studio has one invisa-RED with two client spots. A targeted session or asses
 
 Each row is an automated test in `tests/scenarios.test.ts`.
 
+### Texting from the dashboard
+
+Staff can text a client from their client page (Texts box, with ready-made reminder, "book again" and review texts) and see the whole conversation, including replies. Replies to the studio number also show on **Studio → Requests → Texts from clients** and are emailed to `STUDIO_NOTIFY_EMAIL`. "Ask for review" (Day view on a finished visit, or the client page) texts the Google/Facebook links from **Setup → Review links** to clients who agreed to follow-up texts, and emails everyone else; each client is asked at most once every 90 days. Nobody without text consent, or who replied STOP, can be texted.
+
 ### Reminders
 
 On booking, the client gets an email confirmation (with a calendar file) and, if they agreed to texts, a text. Reminders are queued in `scheduled_messages`: email 48 hours before, text 24 hours and 2 hours before (or a 24-hour email if they didn't opt in to texts). Vercel Cron calls `/api/cron/reminders` every 15 minutes with `Authorization: Bearer $CRON_SECRET`. Texts and emails never include health details. Replying STOP is honored automatically.

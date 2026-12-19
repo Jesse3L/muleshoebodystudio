@@ -2,6 +2,7 @@
 import StudioShell from '../../components/StudioShell.astro';
 import { q } from '../../lib/db';
 import { BookingError, cancelAppointment, createBooking, listServices, rescheduleAppointment, setStatus } from '../../lib/booking';
+import { requestReview, TextError } from '../../lib/texting';
 import { openRequestCount, preferenceLabel, requestsForDay, studioHHMM } from '../../lib/requests';
 import { notifyStudio, sendCancellation, sendConfirmation } from '../../lib/notify';
 import { addDays, fmtDay, fmtTime, isDate, studioDate, studioInstant, toMinutes, TZ } from '../../lib/time';
@@ -30,6 +31,10 @@ if (Astro.request.method === 'POST') {
         const waiting = await requestsForDay(studioDate(info.start));
         flash = 'Visit cancelled. Reminders stopped.' + (waiting.length ? ` Asked for this day and still waiting: ${waiting.map((w) => `${w.name} ${prettyPhone(w.phone)} (${preferenceLabel(w)})`).join('; ')}.` : '');
       }
+    }
+    else if (action === 'review') {
+      const cl = (await q<any>('select c.* from clients c join appointments a on a.client_id = c.id where a.id = $1', [id]))[0];
+      if (cl) flash = await requestReview(cl, staff.id);
     }
     else if (action === 'move') {
       const date = String(f.get('date')), time = String(f.get('time'));
@@ -64,8 +69,8 @@ if (Astro.request.method === 'POST') {
       flash = `Booked ${r.client.name}, ${fmtDay(info.start)} at ${fmtTime(info.start)}.${r.appointment.client_plan_id ? ` Uses their ${r.appointment.pay_type === 'plan' ? 'plan' : 'membership'}.` : r.appointment.pay_type === 'single' ? ' Pay per visit.' : ''}`;
     }
   } catch (e: any) {
-    error = e instanceof BookingError ? e.message : 'Something went wrong. Nothing was changed.';
-    if (!(e instanceof BookingError)) console.error(e);
+    error = e instanceof BookingError || e instanceof TextError ? e.message : 'Something went wrong. Nothing was changed.';
+    if (!(e instanceof BookingError) && !(e instanceof TextError)) console.error(e);
   }
 }
 
@@ -163,6 +168,7 @@ const payLabel: Record<string, string> = { free: 'Free', single: 'Single', plan:
                 {(a.status === 'booked' || a.status === 'checked_in') && <button class="sbtn" name="action" value="completed">Done</button>}
                 {a.status === 'booked' && <button class="sbtn" name="action" value="no_show">Missed</button>}
                 {a.status !== 'booked' && <button class="sbtn" name="action" value="booked">Undo</button>}
+                {a.status === 'completed' && <button class="sbtn" name="action" value="review">Ask for review</button>}
                 {(a.status === 'booked' || a.status === 'checked_in') && <button class="sbtn text-red-deep" name="action" value="cancel">Cancel</button>}
                 {a.status === 'booked' && <input type="hidden" name="notify" value="on" />}
               </form>

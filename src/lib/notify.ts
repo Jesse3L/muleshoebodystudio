@@ -14,11 +14,11 @@ export function smsConfigured() {
 
 interface Ctx { appointmentId?: string; clientId?: string; kind: string }
 
-async function log(ctx: Ctx, channel: string, recipient: string, status: string, providerId?: string, error?: string) {
+async function log(ctx: Ctx, channel: string, recipient: string, status: string, providerId?: string, error?: string, body?: string) {
   await q(
-    `insert into message_log (appointment_id, client_id, channel, kind, recipient, status, provider_id, error)
-     values ($1,$2,$3,$4,$5,$6,$7,$8)`,
-    [ctx.appointmentId ?? null, ctx.clientId ?? null, channel, ctx.kind, recipient, status, providerId ?? null, error ?? null],
+    `insert into message_log (appointment_id, client_id, channel, kind, recipient, status, provider_id, error, body)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+    [ctx.appointmentId ?? null, ctx.clientId ?? null, channel, ctx.kind, recipient, status, providerId ?? null, error ?? null, body ?? null],
   ).catch(() => {});
 }
 
@@ -36,7 +36,7 @@ export async function sendEmail(to: string, subject: string, html: string, text:
 }
 
 export async function sendSms(to: string, body: string, ctx: Ctx) {
-  if (!smsConfigured()) { await log(ctx, 'sms', to, 'skipped', undefined, 'sms not configured'); return { ok: false, skipped: true }; }
+  if (!smsConfigured()) { await log(ctx, 'sms', to, 'skipped', undefined, 'sms not configured', body); return { ok: false, skipped: true }; }
   const form = new URLSearchParams({ To: to, Body: body });
   if (env('TWILIO_MESSAGING_SERVICE_SID')) form.set('MessagingServiceSid', env('TWILIO_MESSAGING_SERVICE_SID'));
   else form.set('From', env('TWILIO_FROM'));
@@ -48,12 +48,12 @@ export async function sendSms(to: string, body: string, ctx: Ctx) {
   });
   const res: any = await r.json().catch(() => ({}));
   if (!r.ok) {
-    await log(ctx, 'sms', to, 'failed', undefined, JSON.stringify(res).slice(0, 500));
+    await log(ctx, 'sms', to, 'failed', undefined, JSON.stringify(res).slice(0, 500), body);
     // 21610: the person replied STOP. Remember it so we stop trying.
     if (res?.code === 21610) await q('update clients set sms_opted_out_at = now() where phone = $1', [to]).catch(() => {});
     throw new Error('sms failed: ' + r.status);
   }
-  await log(ctx, 'sms', to, 'sent', res.sid);
+  await log(ctx, 'sms', to, 'sent', res.sid, undefined, body);
   return { ok: true };
 }
 
