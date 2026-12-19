@@ -49,8 +49,10 @@ export async function sendEmail(to: string, subject: string, html: string, text:
 export async function sendSms(to: string, body: string, ctx: Ctx) {
   if (!smsConfigured()) { await log(ctx, 'sms', to, 'skipped', undefined, 'sms not configured', body); return { ok: false, skipped: true }; }
   const form = new URLSearchParams({ To: to, Body: body });
-  if (env('TWILIO_MESSAGING_SERVICE_SID')) form.set('MessagingServiceSid', env('TWILIO_MESSAGING_SERVICE_SID'));
-  else form.set('From', env('TWILIO_FROM'));
+  // A real From number wins: the studio's number shares a Messaging Service with another business,
+  // so sending through the service could pick the wrong number. The service is only used when no From is set.
+  if (/^\+1\d{10}$/.test(env('TWILIO_FROM'))) form.set('From', env('TWILIO_FROM'));
+  else form.set('MessagingServiceSid', env('TWILIO_MESSAGING_SERVICE_SID'));
   const sid = env('TWILIO_ACCOUNT_SID');
   const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
     method: 'POST',

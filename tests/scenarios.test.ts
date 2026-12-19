@@ -267,6 +267,19 @@ run('booking scenarios', () => {
       const notify = await import('../src/lib/notify');
       expect(notify.smsConfigured()).toBe(false);
       process.env.TWILIO_API_KEY_SID = 'SK' + 'c'.repeat(32);
+      // studio number shares a Messaging Service with another business: a From number wins,
+      // and a placeholder or missing service SID does not switch texting off
+      process.env.TWILIO_MESSAGING_SERVICE_SID = 'paste-here';
+      process.env.TWILIO_FROM = '+18062554200';
+      expect(notify.smsConfigured()).toBe(true);
+      await texting.sendStaffText(c, 'From check', sid);
+      const last = sent.filter((x) => x.url.includes('twilio')).pop()!;
+      expect(last.body).toContain('From=%2B18062554200');
+      expect(last.body).not.toContain('MessagingServiceSid');
+      delete process.env.TWILIO_MESSAGING_SERVICE_SID;
+      expect(notify.smsConfigured()).toBe(true);
+      delete process.env.TWILIO_FROM;
+      process.env.TWILIO_MESSAGING_SERVICE_SID = 'MG' + 'b'.repeat(32);
     });
 
     it('19. no texts to someone without consent or who replied STOP', async () => {
