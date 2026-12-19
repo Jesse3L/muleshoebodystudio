@@ -1,0 +1,99 @@
+---
+import StudioShell from '../../components/StudioShell.astro';
+import { q } from '../../lib/db';
+import { openRequests, preferenceLabel, UNFINISHED_GRACE_MIN, type BookingRequest } from '../../lib/requests';
+import { cleanText, prettyPhone } from '../../lib/validate';
+import { fmtDay, fmtTime, studioDate } from '../../lib/time';
+
+export const prerender = false;
+const staff = Astro.locals.staff!;
+let flash = '';
+
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const id = String(f.get('id') ?? '');
+  const note = cleanText(f.get('note'), 200);
+  if (/^[0-9a-f-]{36}$/.test(id)) {
+    if (f.get('action') === 'tried') {
+      await q(`update booking_requests set attempts = attempts + 1, note = case when $2 <> '' then trim(note || ' · ' || $2, ' ·') else note end, updated_at = now() where id = $1`, [id, note]);
+      flash = 'Logged the attempt. It stays on the list.';
+    } else if (f.get('action') === 'close') {
+      await q(`update booking_requests set status = 'closed', handled_by = $2, handled_at = now(), note = case when $3 <> '' then trim(note || ' · ' || $3, ' ·') else note end, updated_at = now() where id = $1`, [id, staff.id, note]);
+      flash = 'Closed.';
+    } else if (f.get('action') === 'reopen') {
+      await q(`update booking_requests set status = 'open', handled_at = null, updated_at = now() where id = $1 and status = 'closed'`, [id]);
+      flash = 'Back on the list.';
+    }
+    await q(`insert into audit_log (staff_id, action, detail) values ($1,'request',$2)`, [staff.id, { request: id, action: String(f.get('action')) }]);
+  }
+}
+
+const open = await openRequests();
+const recent = await q<BookingRequest & { appt_start: string | null }>(
+  `select r.*, to_char(r.preferred_date,'YYYY-MM-DD') preferred_date, a.starts_at appt_start from booking_requests r left join appointments a on a.id = r.appointment_id
+   where r.status <> 'open' and r.handled_at > now() - interval '14 days' and not (r.kind = 'unfinished' and r.status = 'booked')
+   order by r.handled_at desc limit 30`,
+);
+const today = studioDate(new Date());
+const kindLabel: Record<string, string> = { fallback: 'Booking failed, call to confirm', time_request: 'Asked for a time', unfinished: 'Started booking, left' };
+const kindTone: Record<string, string> = { fallback: 'text-red-deep', time_request: 'text-ink', unfinished: 'text-mute' };
+const ago = (iso: string) => {
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
+};
+const bookHref = (r: BookingRequest) => `/studio?d=${r.preferred_date && r.preferred_date >= today ? r.preferred_date : today}&request=${r.id}#new`;
+---
+<StudioShell title="Booking requests">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="font-display text-3xl font-extrabold wide">Booking requests</h1>
+      <p class="mt-1 max-w-2xl text-mute">People who asked for a visit but aren't booked yet. Call or text each one, then press Book to put them on the calendar. Booking them, or them booking online, clears them from this list.</p>
+    </div>
+  </div>
+  {flash && <p class="mt-4 rounded-2xl bg-[#e8f5ee] p-3 text-[#174d31]" role="status">{flash}</p>}
+
+  <section class="mt-6 rounded-3xl bg-white p-5">
+    {open.length === 0 && <p class="text-mute">Nobody is waiting. Every request is booked or closed.</p>}
+    <ul class="divide-y divide-line">
+      {open.map((r) => (
+        <li class="grid gap-3 py-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+          <div>
+            <p class={`text-[14px] font-semibold ${kindTone[r.kind]}`}>{kindLabel[r.kind]} · {ago(r.created_at)}{r.attempts ? ` · tried ${r.attempts}x` : ''}</p>
+            <p class="mt-0.5 text-lg font-semibold">{r.name || 'No name'} · <a class="text-red-deep underline" href={`tel:${r.phone}`}>{prettyPhone(r.phone)}</a>{r.email && <span class="text-[15px] font-normal text-mute"> · {r.email}</span>}</p>
+            <p class="text-[15px]">{r.service_name ?? 'Visit not chosen'} · wants {preferenceLabel(r)}{r.sms_consent ? '' : ' · no texts'}</p>
+            {r.note && <p class="text-[15px] text-mute">{r.note}</p>}
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <a class="btn btn-red" href={bookHref(r)}>Book</a>
+            <form method="post" class="flex flex-wrap gap-2">
+              <input type="hidden" name="id" value={r.id} />
+              <input class="field w-44" name="note" placeholder="Note (optional)" aria-label={`Note for ${r.name}`} />
+              <button class="sbtn" name="action" value="tried">Tried, no answer</button>
+              <button class="sbtn" name="action" value="close">Close</button>
+            </form>
+          </div>
+        </li>
+      ))}
+    </ul>
+    <p class="mt-3 text-[13px] text-mute">"Started booking, left" shows people who typed a name and mobile number on the booking page and didn't press Book. They appear after {UNFINISHED_GRACE_MIN} minutes, and drop off if they book on their own. They didn't ask to be contacted, so a friendly call is fine; don't add them to texts.</p>
+  </section>
+
+  {recent.length > 0 && (
+    <section class="mt-6 rounded-3xl bg-white p-5">
+      <h2 class="font-display text-xl font-extrabold">Handled in the last 2 weeks</h2>
+      <ul class="mt-2 divide-y divide-line">
+        {recent.map((r) => (
+          <li class="flex flex-wrap items-center justify-between gap-2 py-3 text-[15px]">
+            <span><b>{r.name || 'No name'}</b> · {prettyPhone(r.phone)} · {kindLabel[r.kind]} · {r.status === 'booked' && r.appt_start ? `booked ${fmtDay(new Date(r.appt_start))} at ${fmtTime(new Date(r.appt_start))}` : r.status}{r.note ? ` · ${r.note}` : ''}</span>
+            {r.status === 'closed' && <form method="post"><input type="hidden" name="id" value={r.id} /><button class="sbtn" name="action" value="reopen">Reopen</button></form>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+</StudioShell>
+
+<style>
+  .sbtn { min-height: 44px; padding: 0 .9rem; border-radius: 999px; border: 1px solid var(--color-line); background: #fff; font-weight: 600; font-size: 14px; }
+  .sbtn:hover { border-color: var(--color-ink); }
+</style>

@@ -14,7 +14,7 @@ export const treatments: Treatment[] = [
     name: 'Body contouring',
     short: 'Fewer inches at the waist, hips and thighs, with no surgery and no downtime.',
     seoTitle: 'Non-Invasive Body Contouring & Inch Loss in Muleshoe, TX | invisa-RED',
-    description: 'FDA-cleared invisa-RED laser body contouring for the waist, hips and thighs in Muleshoe, TX. No needles, no downtime, 20–25 minute visits. Free assessment.',
+    description: 'FDA-cleared invisa-RED laser body contouring for the waist, hips and thighs in Muleshoe, TX. No needles, no downtime, 20 to 25 minute visits. Free assessment.',
     image: 'waist', status: 'cleared',
     lead: 'This is what the invisa-RED is cleared for: temporarily reducing the measurements of your waist, hips and thighs. It is the core of every plan at the studio.',
     sections: [

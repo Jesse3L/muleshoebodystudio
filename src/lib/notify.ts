@@ -97,29 +97,44 @@ export function ics(v: VisitInfo) {
   const end = new Date(v.start.getTime() + v.durationMin * 60_000);
   return [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Muleshoe Body Studio//Booking//EN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
-    `UID:${v.appointmentId}@muleshoebodystudio.com`, `DTSTAMP:${f(new Date())}`, `DTSTART:${f(v.start)}`, `DTEND:${f(end)}`,
+    `UID:${v.appointmentId}@muleshoebodystudio.com`, `SEQUENCE:${Math.floor(Date.now() / 1000)}`, `DTSTAMP:${f(new Date())}`, `DTSTART:${f(v.start)}`, `DTEND:${f(end)}`,
     `SUMMARY:${v.serviceName} - Muleshoe Body Studio`,
     `LOCATION:${site.street}\\, ${site.city}\\, ${site.region} ${site.zip}`,
     `DESCRIPTION:Change or cancel: ${manageUrl(v)}`, 'END:VEVENT', 'END:VCALENDAR',
   ].join('\r\n');
 }
 
-export async function sendConfirmation(v: VisitInfo, sms: boolean) {
-  const ctx = { appointmentId: v.appointmentId, clientId: v.clientId, kind: 'confirmation' };
+export async function sendConfirmation(v: VisitInfo, sms: boolean, variant: 'booked' | 'moved' = 'booked') {
+  const moved = variant === 'moved';
+  const ctx = { appointmentId: v.appointmentId, clientId: v.clientId, kind: moved ? 'rescheduled' : 'confirmation' };
   const jobs: Promise<unknown>[] = [];
   if (v.email) {
-    const html = shell("You're booked", `<p>Hi ${esc(first(v.clientName))}, we have you down for:</p>${visitBlock(v)}
-<p>Wear comfortable clothes and drink plenty of water the day of your visit. The calendar file is attached.</p>
-<p style="margin:20px 0">${button(manageUrl(v), 'View or cancel your visit')}</p>`);
-    const text = `Hi ${first(v.clientName)}, you're booked at Muleshoe Body Studio: ${v.serviceName}, ${when(v)}. ${site.street}, ${site.city}. View or cancel: ${manageUrl(v)}`;
-    jobs.push(sendEmail(v.email, `You're booked: ${when(v)}`, html, text, ctx,
+    const html = shell(moved ? 'Your visit has a new time' : "You're booked", `<p>Hi ${esc(first(v.clientName))}, ${moved ? 'your visit is now:' : 'we have you down for:'}</p>${visitBlock(v)}
+<p>Wear comfortable clothes and drink plenty of water the day of your visit. The calendar file is attached${moved ? '; it replaces the old one' : ''}.</p>
+<p style="margin:20px 0">${button(manageUrl(v), 'View, move or cancel your visit')}</p>`);
+    const text = `Hi ${first(v.clientName)}, ${moved ? 'your visit has a new time' : "you're booked"} at Muleshoe Body Studio: ${v.serviceName}, ${when(v)}. ${site.street}, ${site.city}. View, move or cancel: ${manageUrl(v)}`;
+    jobs.push(sendEmail(v.email, `${moved ? 'New time' : "You're booked"}: ${when(v)}`, html, text, ctx,
       [{ filename: 'muleshoe-body-studio.ics', content: Buffer.from(ics(v)).toString('base64') }]));
   }
   if (sms) {
-    jobs.push(sendSms(v.phone, `Muleshoe Body Studio: you're booked for ${when(v)}. ${site.street}. Change or cancel: ${manageUrl(v)} Reply STOP to opt out.`, ctx));
+    jobs.push(sendSms(v.phone, `Muleshoe Body Studio: ${moved ? 'your visit is moved to' : "you're booked for"} ${when(v)}. ${site.street}. Change or cancel: ${manageUrl(v)} Reply STOP to opt out.`, ctx));
   }
   const r = await Promise.allSettled(jobs);
   return r.every((x) => x.status === 'fulfilled');
+}
+
+/** Tells the client their visit is cancelled, with a link to book again. */
+export async function sendCancellation(v: VisitInfo, sms: boolean) {
+  const ctx = { appointmentId: v.appointmentId, clientId: v.clientId, kind: 'cancelled' };
+  const book = siteUrl() + '/book';
+  const jobs: Promise<unknown>[] = [];
+  if (v.email) {
+    jobs.push(sendEmail(v.email, `Cancelled: ${when(v)}`, shell('Your visit is cancelled', `<p>Hi ${esc(first(v.clientName))}, this visit is cancelled:</p>${visitBlock(v)}
+<p>No fee. When you're ready, pick a new time online or call ${esc(site.phone)}.</p><p style="margin:20px 0">${button(book, 'Book a new time')}</p>`),
+      `Hi ${first(v.clientName)}, your ${v.serviceName} on ${when(v)} is cancelled. No fee. Book a new time: ${book}`, ctx));
+  }
+  if (sms) jobs.push(sendSms(v.phone, `Muleshoe Body Studio: your visit on ${when(v)} is cancelled. Book a new time anytime: ${book}`, ctx));
+  await Promise.allSettled(jobs);
 }
 
 export function reminderContent(kind: string, v: VisitInfo) {
@@ -131,7 +146,7 @@ export function reminderContent(kind: string, v: VisitInfo) {
         subject: kind === 'reminder_48h_email' ? `See you ${fmtDay(v.start)}` : `Tomorrow at ${fmtTime(v.start)}`,
         html: shell('Your visit is coming up', `<p>Hi ${esc(first(v.clientName))}, a quick reminder:</p>${visitBlock(v)}
 <p><b>Before you come:</b> drink plenty of water today and tomorrow, wear comfortable clothes, and skip lotion on the areas we're treating.</p>
-<p style="margin:20px 0">${button(manageUrl(v), 'View or cancel your visit')}</p>`),
+<p style="margin:20px 0">${button(manageUrl(v), 'View, move or cancel your visit')}</p>`),
         text: `Reminder: ${v.serviceName} at Muleshoe Body Studio, ${w}. Drink plenty of water and wear comfortable clothes. Change or cancel: ${manageUrl(v)}`,
       };
     case 'reminder_24h_sms':
@@ -143,11 +158,12 @@ export function reminderContent(kind: string, v: VisitInfo) {
   }
 }
 
-export async function notifyStudio(v: VisitInfo, verb: 'booked' | 'cancelled') {
+export async function notifyStudio(v: VisitInfo, verb: 'booked' | 'cancelled' | 'moved', extraHtml = '') {
   const to = env('STUDIO_NOTIFY_EMAIL');
   if (!to) return;
-  const subject = `${verb === 'booked' ? 'New booking' : 'Cancelled'}: ${v.clientName}, ${when(v)}`;
-  const html = shell(verb === 'booked' ? 'New booking' : 'Visit cancelled', `${visitBlock(v)}<p>${esc(v.clientName)} · ${esc(v.phone)}${v.email ? ' · ' + esc(v.email) : ''}</p>
+  const label = { booked: 'New booking', cancelled: 'Cancelled', moved: 'Moved' }[verb];
+  const subject = `${label}: ${v.clientName}, ${when(v)}`;
+  const html = shell({ booked: 'New booking', cancelled: 'Visit cancelled', moved: 'Visit moved' }[verb], `${verb === 'moved' ? '<p>New time:</p>' : ''}${visitBlock(v)}<p>${esc(v.clientName)} · ${esc(v.phone)}${v.email ? ' · ' + esc(v.email) : ''}</p>${extraHtml}
 <p>${button(siteUrl() + '/studio', 'Open the studio dashboard')}</p>`);
   await sendEmail(to, subject, html, subject, { appointmentId: v.appointmentId, kind: `studio_${verb}` }).catch(() => {});
 }
