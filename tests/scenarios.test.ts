@@ -246,7 +246,7 @@ run('booking scenarios', () => {
     const realFetch = globalThis.fetch;
     beforeEach(() => {
       sent = [];
-      Object.assign(process.env, { TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 't', TWILIO_MESSAGING_SERVICE_SID: 'MG1', RESEND_API_KEY: 'r', EMAIL_FROM: 'x@example.com' });
+      Object.assign(process.env, { TWILIO_ACCOUNT_SID: 'AC' + 'a'.repeat(32), TWILIO_AUTH_TOKEN: 't'.repeat(32), TWILIO_MESSAGING_SERVICE_SID: 'MG' + 'b'.repeat(32), RESEND_API_KEY: 'r', EMAIL_FROM: 'x@example.com' });
       globalThis.fetch = (async (url: any, init: any) => { sent.push({ url: String(url), body: String(init?.body ?? '') }); return new Response(JSON.stringify({ sid: 'SM1', id: 'e1' }), { status: 200 }); }) as any;
     });
     afterAll(() => { globalThis.fetch = realFetch; for (const k of ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_MESSAGING_SERVICE_SID', 'RESEND_API_KEY', 'EMAIL_FROM']) delete process.env[k]; });

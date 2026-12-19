@@ -8,8 +8,10 @@ const env = (k: string) => process.env[k] ?? '';
 export const siteUrl = () => (env('SITE_URL') || site.url).replace(/\/$/, '');
 
 export function emailConfigured() { return !!(env('RESEND_API_KEY') && env('EMAIL_FROM')); }
+/** Real Twilio keys only: placeholder values (e.g. "paste-here") count as not set up, so nothing tries to send. */
 export function smsConfigured() {
-  return !!(env('TWILIO_ACCOUNT_SID') && env('TWILIO_AUTH_TOKEN') && (env('TWILIO_MESSAGING_SERVICE_SID') || env('TWILIO_FROM')));
+  const sid = env('TWILIO_ACCOUNT_SID'), svc = env('TWILIO_MESSAGING_SERVICE_SID'), from = env('TWILIO_FROM');
+  return /^AC[0-9a-f]{32}$/i.test(sid) && env('TWILIO_AUTH_TOKEN').length >= 32 && (/^MG[0-9a-f]{32}$/i.test(svc) || /^\+1\d{10}$/.test(from));
 }
 
 interface Ctx { appointmentId?: string; clientId?: string; kind: string }
